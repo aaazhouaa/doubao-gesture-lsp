@@ -77,8 +77,6 @@ public final class RuntimeBootstrap {
     private static Method mClearSettingsRefs;
     private static Method mToolbarAttach;
     private static Method mToolbarRebuild;
-    private static Method mThemeGetInstance;
-    private static Method mPlayCustomSound;
     private static Field mThemeKeyRectsField;
     private static Map<String, Rect> mThemeKeyRects;
     private static Field mPaintField;
@@ -142,7 +140,8 @@ public final class RuntimeBootstrap {
             try { installDrawCapture(); } catch (Throwable e) { Bridge.logError("install draw capture", e); }
             try { installTouchHook(); } catch (Throwable e) { Bridge.logError("install touch hook", e); }
             try { installSidebarHooks(); } catch (Throwable e) { Bridge.logError("install sidebar hooks", e); }
-            installCustomSoundHook();
+            // 2.1.8: custom key sounds were removed from the settings UI and
+            // their playback hook is no longer installed.
             try { installClipboardAutoCloseHook(); } catch (Throwable e) { Bridge.logError("install clipboard auto-close hook", e); }
             boolean landscapeEnabled = "true".equals(Bridge.getConfig("landscape_numeric_fullwidth"));
             if (landscapeEnabled) {
@@ -387,8 +386,13 @@ public final class RuntimeBootstrap {
         long ownerArea = (long) ownerRect.width() * ownerRect.height();
         if (ownerArea > 0 && rectArea * 100L > ownerArea * 90L) return;
         if (rect.centerY() > ownerRect.top + ownerRect.height() * 0.66f) return;
-        // Never rewrite the primary key caption itself.
-        if (KeyMap.keycodeForText(KeyMap.normalizeCaption(original)) == owner) return;
+        // Never rewrite the primary key caption itself.  Use the same caption
+        // rule as KeyMap: on the 9-key board the primary caption is the letter
+        // group ("ABC"...), while the small upper badge is the digit "2"...
+        // Its numeric code happens to equal the group keycode (50), so the old
+        // keycode comparison wrongly treated the badge as the main caption and
+        // left 9-key up-swipe symbols un-rendered.
+        if (KeyMap.isMainCaption(kbdType, original)) return;
         String symbol = config("swipe_symbol_" + owner);
         String display = config("swipe_symbol_display_" + owner);
         boolean hasSymbol = configured(symbol);
@@ -648,39 +652,6 @@ public final class RuntimeBootstrap {
             }
         });
         Bridge.log("sidebar hooks installed");
-    }
-
-    private static void installCustomSoundHook() {
-        try {
-            Class<?> interact = Class.forName("com.bytedance.android.input.keyboard.UserInteractiveManagerNext",
-                    true, targetLoader);
-            Class<?> keySound = Class.forName(
-                    "com.bytedance.android.input.keyboard.UserInteractiveManagerNext$KeySound",
-                    true, targetLoader);
-            Method play = themeManagerClass.getMethod("playCustomKeySound", keySound, float.class);
-            mThemeGetInstance = themeManagerClass.getMethod("getInstance");
-            mPlayCustomSound = play;
-            Method target = interact.getDeclaredMethod("c", keySound, float.class);
-            XposedBridge.hookMethod(target, new XC_MethodHook() {
-                @Override
-                protected void beforeHookedMethod(MethodHookParam param) {
-                    if (param.args == null || param.args.length != 2) return;
-                    if (!"true".equals(Bridge.getConfig("custom_sound_enabled"))) return;
-                    try {
-                        Object instance = mThemeGetInstance.invoke(null);
-                        Object played = mPlayCustomSound.invoke(instance, param.args[0], param.args[1]);
-                        if (Boolean.TRUE.equals(played)) {
-                            param.setResult(null);
-                        }
-                    } catch (Throwable error) {
-                        Bridge.logError("playCustomKeySound", unwrap(error));
-                    }
-                }
-            });
-            Bridge.log("custom key sound hook installed");
-        } catch (Throwable error) {
-            Bridge.logError("custom key sound hook unavailable", unwrap(error));
-        }
     }
 
     // ---------------------------------------------------------------------

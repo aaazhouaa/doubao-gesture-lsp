@@ -1027,7 +1027,7 @@
     .locals 7
 
     .line 3093
-    const-string v0, "9\u952e\u4e0b\u6ed1"
+    const-string v0, "9\u952e\u4e0a\u6ed1/\u4e0b\u6ed1"
 
     invoke-static {p0, p1, v0}, Lswipe/SwipeSettingsUI;->createCollapsibleSection(Landroid/widget/LinearLayout;Landroid/content/Context;Ljava/lang/String;)Landroid/widget/LinearLayout;
 
@@ -2147,41 +2147,6 @@
     const-string v1, "common_phrase_move_to_top"
 
     invoke-static {p0, p1, v0, v1}, Lswipe/SwipeSettingsUI;->createSwitchRow(Landroid/widget/LinearLayout;Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)V
-
-    .line 3499
-    const-string v0, "\u81ea\u5b9a\u4e49\u6309\u952e\u97f3\u6548"
-
-    const-string v1, "custom_sound_enabled"
-
-    invoke-static {p0, p1, v0, v1}, Lswipe/SwipeSettingsUI;->createSwitchRow(Landroid/widget/LinearLayout;Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)V
-
-    .line 3500
-    const-string v0, "\u6309\u952e\u97f31-\u529f\u80fd\u952e"
-
-    const/4 v1, 0x1
-
-    invoke-static {p0, p1, v0, v1}, Lswipe/SwipeSettingsUI;->createSoundEditorRow(Landroid/widget/LinearLayout;Landroid/content/Context;Ljava/lang/String;I)V
-
-    .line 3501
-    const-string v0, "\u6309\u952e\u97f32-\u666e\u901a\u952e"
-
-    const/4 v1, 0x2
-
-    invoke-static {p0, p1, v0, v1}, Lswipe/SwipeSettingsUI;->createSoundEditorRow(Landroid/widget/LinearLayout;Landroid/content/Context;Ljava/lang/String;I)V
-
-    .line 3502
-    const-string v0, "\u6309\u952e\u97f33-\u56de\u8f66/\u786e\u8ba4"
-
-    const/4 v1, 0x3
-
-    invoke-static {p0, p1, v0, v1}, Lswipe/SwipeSettingsUI;->createSoundEditorRow(Landroid/widget/LinearLayout;Landroid/content/Context;Ljava/lang/String;I)V
-
-    .line 3503
-    const-string v0, "\u6309\u952e\u97f34-\u5220\u9664\u952e"
-
-    const/4 v1, 0x4
-
-    invoke-static {p0, p1, v0, v1}, Lswipe/SwipeSettingsUI;->createSoundEditorRow(Landroid/widget/LinearLayout;Landroid/content/Context;Ljava/lang/String;I)V
 
     .line 3504
     const-string v0, "landscape_numeric_fullwidth"
@@ -3437,6 +3402,8 @@
     const/16 v2, 0x14
 
     invoke-virtual {v1, v2, v2, v2, v2}, Landroid/widget/LinearLayout;->setPadding(IIII)V
+
+    invoke-static {v1, p0}, Lswipe/SwipeSettingsUI;->create9KeySettings(Landroid/widget/LinearLayout;Landroid/content/Context;)V
 
     invoke-static {v1, p0}, Lswipe/SwipeSettingsUI;->create26KeySettings(Landroid/widget/LinearLayout;Landroid/content/Context;)V
 

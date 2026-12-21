@@ -1,20 +1,32 @@
 $ErrorActionPreference = 'Stop'
 $project = Split-Path -Parent $PSScriptRoot
-$javaHome = $env:JAVA_HOME
-if (-not $javaHome) { $javaHome = 'C:\Program Files\Android\Android Studio\jbr' }
-$sdk = $env:ANDROID_HOME
-if (-not $sdk) { $sdk = $env:ANDROID_SDK_ROOT }
-if (-not $sdk) { $sdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
-$buildTools = Get-ChildItem (Join-Path $sdk 'build-tools') -Directory |
-    Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1 -ExpandProperty FullName
-$gradle = $env:GRADLE_BAT
-if (-not $gradle) {
-    $gradleCommand = Get-Command gradle.bat -ErrorAction SilentlyContinue
-    if (-not $gradleCommand) { $gradleCommand = Get-Command gradle -ErrorAction SilentlyContinue }
-    if ($gradleCommand) { $gradle = $gradleCommand.Source }
+$version = '2.1.8'
+# AGP refuses non-ASCII project paths and Robolectric cannot execute tests
+# from them on this machine.  When launched from the Chinese desktop source
+# directory, mirror the sources to an ASCII build directory, run the real
+# release there, then copy the signed artifacts back into this project's dist.
+if ($project -match '[^\x00-\x7F]') {
+    $mirror = 'D:\DSH-gongzuo\DoubaoGestureLSP'
+    Write-Host "Non-ASCII project path detected; building from ASCII mirror: $mirror"
+    robocopy $project $mirror /MIR /XD build .gradle dist __pycache__ /NFL /NDL /NJH /NJS /NP | Out-Null
+    if ($LASTEXITCODE -ge 8) { throw 'Failed to mirror sources to ASCII build directory' }
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $mirror 'tools\sign-release.ps1')
+    if ($LASTEXITCODE -ne 0) { throw 'Release build failed in ASCII mirror' }
+    $dist = Join-Path $project 'dist'
+    New-Item -ItemType Directory -Force $dist | Out-Null
+    robocopy (Join-Path $mirror 'dist') $dist "DoubaoGestureLSP-$version*" /NFL /NDL /NJH /NJS /NP | Out-Null
+    if ($LASTEXITCODE -ge 8) { throw 'Failed to copy release artifacts back' }
+    Get-ChildItem -LiteralPath $dist -Filter "DoubaoGestureLSP-$version*" | Select-Object Name, Length
+    exit 0
 }
-if (-not $gradle) { throw 'Set GRADLE_BAT to gradle.bat or add Gradle 9.x to PATH.' }
-if (-not (Test-Path -LiteralPath "$javaHome\bin\keytool.exe")) { throw 'Set JAVA_HOME to a JDK 17+ installation.' }
+$javaHome = 'D:\Android\Android Studio\jbr'
+$sdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk'
+$buildTools = Join-Path $sdk 'build-tools\37.0.0'
+$gradle = 'D:\tools\gradle\gradle-9.3.0\bin\gradle.bat'
+if (-not (Test-Path -LiteralPath $gradle)) {
+    $gradle = 'D:\DSH-gongzuo\toolchain\gradle\gradle-9.3.0\bin\gradle.bat'
+}
+if (-not (Test-Path -LiteralPath $gradle)) { throw 'Gradle 9.3.0 not found (expected D:\tools\gradle or D:\DSH-gongzuo\toolchain)' }
 $keyDir = Join-Path $project 'keystore'
 $keystore = Join-Path $keyDir 'doubao-gesture-release.jks'
 $properties = Join-Path $keyDir 'keystore.properties'
@@ -39,7 +51,6 @@ $env:JAVA_HOME = $javaHome
 & $gradle -p $project :app:testDebugUnitTest :app:assembleRelease --no-daemon --console=plain
 if ($LASTEXITCODE -ne 0) { throw 'Release build failed' }
 
-$version = '2.1.6'
 $unsigned = Join-Path $project "dist\DoubaoGestureLSP-$version-unsigned.apk"
 $signed = Join-Path $project "dist\DoubaoGestureLSP-$version.apk"
 $aligned = "$signed.unaligned"

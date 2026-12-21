@@ -87,6 +87,8 @@ UI_METHOD_NEW = """.method public static createSettingsUI(Landroid/app/Activity;
 
     invoke-virtual {v1, v2, v2, v2, v2}, Landroid/widget/LinearLayout;->setPadding(IIII)V
 
+    invoke-static {v1, p0}, Lswipe/SwipeSettingsUI;->create9KeySettings(Landroid/widget/LinearLayout;Landroid/content/Context;)V
+
     invoke-static {v1, p0}, Lswipe/SwipeSettingsUI;->create26KeySettings(Landroid/widget/LinearLayout;Landroid/content/Context;)V
 
     invoke-static {v1, p0}, Lswipe/SwipeSettingsUI;->createSwipeLabelSettings(Landroid/widget/LinearLayout;Landroid/content/Context;)V
@@ -114,6 +116,50 @@ EXTRA_INJECT = """    const-string v0, "landscape_numeric_fullwidth"
     const-string v2, "\\u6a2a\\u5c4f9\\u952e\\u6570\\u5b57\\u5168\\u5bbd\\uff08\\u91cd\\u542f\\u8f93\\u5165\\u6cd5\\u751f\\u6548\\uff09"
 
     invoke-static {p0, p1, v2, v0}, Lswipe/SwipeSettingsUI;->createSwitchRow(Landroid/widget/LinearLayout;Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)V
+
+"""
+
+# 2.1.7: restore the hidden 9-key (T9) up/down swipe settings card.
+NINE_KEY_TITLE_OLD = r'const-string v0, "9\u952e\u4e0b\u6ed1"'
+NINE_KEY_TITLE_NEW = r'const-string v0, "9\u952e\u4e0a\u6ed1/\u4e0b\u6ed1"'
+
+# 2.1.8: drop the "custom key sound" switch and its four sound editor rows
+# from createExtraSettings.  The runtime playback hook is removed in
+# RuntimeBootstrap as well, so old custom_sound_enabled values have no effect.
+SOUND_BLOCK_OLD = r"""    .line 3499
+    const-string v0, "\u81ea\u5b9a\u4e49\u6309\u952e\u97f3\u6548"
+
+    const-string v1, "custom_sound_enabled"
+
+    invoke-static {p0, p1, v0, v1}, Lswipe/SwipeSettingsUI;->createSwitchRow(Landroid/widget/LinearLayout;Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)V
+
+    .line 3500
+    const-string v0, "\u6309\u952e\u97f31-\u529f\u80fd\u952e"
+
+    const/4 v1, 0x1
+
+    invoke-static {p0, p1, v0, v1}, Lswipe/SwipeSettingsUI;->createSoundEditorRow(Landroid/widget/LinearLayout;Landroid/content/Context;Ljava/lang/String;I)V
+
+    .line 3501
+    const-string v0, "\u6309\u952e\u97f32-\u666e\u901a\u952e"
+
+    const/4 v1, 0x2
+
+    invoke-static {p0, p1, v0, v1}, Lswipe/SwipeSettingsUI;->createSoundEditorRow(Landroid/widget/LinearLayout;Landroid/content/Context;Ljava/lang/String;I)V
+
+    .line 3502
+    const-string v0, "\u6309\u952e\u97f33-\u56de\u8f66/\u786e\u8ba4"
+
+    const/4 v1, 0x3
+
+    invoke-static {p0, p1, v0, v1}, Lswipe/SwipeSettingsUI;->createSoundEditorRow(Landroid/widget/LinearLayout;Landroid/content/Context;Ljava/lang/String;I)V
+
+    .line 3503
+    const-string v0, "\u6309\u952e\u97f34-\u5220\u9664\u952e"
+
+    const/4 v1, 0x4
+
+    invoke-static {p0, p1, v0, v1}, Lswipe/SwipeSettingsUI;->createSoundEditorRow(Landroid/widget/LinearLayout;Landroid/content/Context;Ljava/lang/String;I)V
 
 """
 
@@ -187,9 +233,19 @@ def main() -> int:
             text, replaced = UI_METHOD_RE.subn(UI_METHOD_NEW, text, count=1)
             if replaced != 1:
                 raise SystemExit("SwipeSettingsUI.createSettingsUI method not found (unexpected donor)")
+            # 2.1.8: remove the custom key-sound switch and its four editor rows.
+            if SOUND_BLOCK_OLD not in text:
+                raise SystemExit("SwipeSettingsUI custom-sound block not found (unexpected donor)")
+            text = text.replace(SOUND_BLOCK_OLD, "", 1)
             text, injected = EXTRA_METHOD_RE.subn(lambda m: m.group(1) + EXTRA_INJECT + m.group(2), text, count=1)
             if injected != 1:
                 raise SystemExit("SwipeSettingsUI.createExtraSettings method not found (unexpected donor)")
+            # 2.1.7: bring back the donor's hidden 9-key (T9) card.  Its
+            # per-key dialog already configures both down-swipe actions and
+            # up-swipe symbols; only the entry point was removed in 2.1.0.
+            if NINE_KEY_TITLE_OLD not in text:
+                raise SystemExit("SwipeSettingsUI 9-key section title not found (unexpected donor)")
+            text = text.replace(NINE_KEY_TITLE_OLD, NINE_KEY_TITLE_NEW, 1)
         (stage / p.name).write_text(text, encoding="utf-8")
         copied += 1
     if copied < 200:

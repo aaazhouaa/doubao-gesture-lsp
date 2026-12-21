@@ -56,6 +56,29 @@ public class KeyMapTest {
     }
 
     @Test
+    public void nineKeyDigitBadgeIsSecondaryWhileLetterGroupIsPrimary() {
+        // The 9-key upper badge ("2") shares the group keycode (50), but it is
+        // not the primary caption and must stay eligible for up-swipe symbol
+        // rewriting.  The primary caption is the letter group itself.
+        assertTrue(KeyMap.isMainCaption(1, "ABC"));
+        assertTrue(KeyMap.isMainCaption(1, "@#"));
+        assertFalse(KeyMap.isMainCaption(1, "2"));
+        assertFalse(KeyMap.isMainCaption(1, "1"));
+        // 26-key rules are unchanged.
+        assertTrue(KeyMap.isMainCaption(0, "A"));
+        assertTrue(KeyMap.isMainCaption(0, "c"));
+        assertFalse(KeyMap.isMainCaption(0, "1"));
+    }
+
+    @Test
+    public void nineKeyBadgeAboveGroupResolvesToThatGroupOwner() {
+        KeyMap.record(1, "ABC", new Rect(100, 100, 220, 180), 1000, 800);
+        KeyMap.record(1, "DEF", new Rect(240, 100, 360, 180), 1000, 800);
+        assertEquals(50, KeyMap.ownerAt(1, 110, 80));
+        assertEquals(50, KeyMap.lookup(1, 160, 140));
+    }
+
+    @Test
     public void keyboardTypesAreIsolatedAndNumbersUnsupported() {
         KeyMap.record(0, "Q", new Rect(0, 0, 100, 100), 1000, 800);
         assertEquals('Q', KeyMap.lookup(0, 50, 50));
