@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">豆包下滑手势</string>
+    <string-array name="xposed_scope">
+        <item>com.bytedance.android.doubaoime</item>
+    </string-array>
+</resources>
