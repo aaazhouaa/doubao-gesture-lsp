@@ -1,4 +1,3 @@
-<img width="2780" height="1264" alt="Image_1797864157762" src="https://github.com/user-attachments/assets/a4e2ce8f-f2cf-4d22-b210-90e44c0449a5" />
 # 豆包下滑手势 · LSPosed 模块
 
 为官方豆包输入法 `1.5.10`（`com.bytedance.android.doubaoime`）提供可配置的 26 键下滑动作、上滑符号、下滑标签、配置备份，以及横屏 9 键数字全宽修复。
