@@ -41,4 +41,4 @@
 2. 确认“常用语点击置顶”下方直接是横屏 9 键开关；“自定义按键音效”开关及“按键音1-功能键 / 按键音2-普通键 / 按键音3-回车/确认 / 按键音4-删除键”四行均已消失。
 3. 若旧配置曾开启 `custom_sound_enabled=true`，分别按普通键、功能键、回车、删除，确认只播放系统/输入法原生按键音，不播放旧自定义音效；`DoubaoGesture` 日志中不再出现 `custom key sound hook installed`。
 4. 确认九键“9键上滑/下滑”卡片、26 键、标签、横屏开关等其余功能不受影响。
-5. 回滚：覆盖安装 `backups/DoubaoGestureLSP-2.1.6.apk` 或 `dist/DoubaoGestureLSP-2.1.7.apk`（同签名）；源码可用 `backups/DoubaoGestureLSP-2.1.6-before-9key-restore.zip` 或 `dist/DoubaoGestureLSP-2.1.7-source.zip` 还原。
+5. 回滚：本机只保留 2.1.8；如需回滚到旧版，可从 GitHub Releases 历史版本（如 v2.1.6）下载旧 APK（同签名可覆盖安装）。旧版本源码包不再保留在本机。
