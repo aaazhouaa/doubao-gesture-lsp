@@ -272,7 +272,8 @@ public final class SettingsAugment {
             return true;
         }
         if (key.startsWith("label_") || key.startsWith("swipe_symbol_")
-                || key.startsWith("swipe_custom_command_") || key.startsWith("swipe_label_")) {
+                || key.startsWith("swipe_custom_command_") || key.startsWith("swipe_label_")
+                || key.startsWith("swipe_open_app_")) {
             return true;
         }
         try {

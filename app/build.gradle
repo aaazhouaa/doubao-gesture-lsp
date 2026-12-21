@@ -10,8 +10,8 @@ android {
         applicationId 'work.doubao.gesture'
         minSdk 26
         targetSdk 35
-        versionCode 20018
-        versionName '2.1.8'
+        versionCode 20026
+        versionName '2.1.16'
     }
 
     buildTypes {
@@ -34,6 +34,13 @@ android {
         resources {
             excludes += ["META-INF/**", "kotlin/**", "DebugProbesKt.bin"]
         }
+    }
+
+    lint {
+        // AppLauncher reflects ActivityOptions#setLaunchWindowingMode (a hidden
+        // API) to open an app in a small window; the runtime exempts
+        // "Landroid/app/" through VMRuntime.setHiddenApiExemptions first.
+        disable 'BlockedPrivateApi', 'PrivateApi'
     }
 }
 

@@ -165,6 +165,346 @@ SOUND_BLOCK_OLD = r"""    .line 3499
 
 PUBLIC_RE = re.compile(r'<public type="([^"]+)" name="([^"]+)" id="(0x[0-9a-f]+)"')
 
+# ---------------------------------------------------------------------------
+# 2.1.9: "open app" down-swipe action with an optional small (free-form)
+# window.  The Java side lives in work.doubao.gesture.runtime.AppLauncher /
+# AppLaunchSettings; the smali side only wires the action, the per-key
+# configuration block and the persistence.
+# ---------------------------------------------------------------------------
+
+OPENAPP_METHOD = r"""
+.method public static OpenApp(I)V
+    .locals 4
+
+    invoke-static {}, Lcom/bytedance/android/doubaoime/KeyboardJni;->getService()Lcom/bytedance/android/doubaoime/ImeService;
+
+    move-result-object v0
+
+    if-eqz v0, :cond_0
+
+    invoke-virtual {v0}, Lcom/bytedance/android/doubaoime/ImeService;->getApplicationContext()Landroid/content/Context;
+
+    move-result-object v0
+
+    if-eqz v0, :cond_0
+
+    invoke-static {p0}, Lwork/doubao/gesture/runtime/AppLaunchSettings;->pkgKey(I)Ljava/lang/String;
+
+    move-result-object v1
+
+    invoke-static {v1}, Lswipe/SwipeManager;->getConfigValue(Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v1
+
+    const-string v2, "none"
+
+    invoke-virtual {v1, v2}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v2
+
+    if-nez v2, :cond_0
+
+    invoke-static {p0}, Lwork/doubao/gesture/runtime/AppLaunchSettings;->modeKey(I)Ljava/lang/String;
+
+    move-result-object v2
+
+    invoke-static {v2}, Lswipe/SwipeManager;->getConfigValue(Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v2
+
+    invoke-static {p0}, Lwork/doubao/gesture/runtime/AppLaunchSettings;->actKey(I)Ljava/lang/String;
+
+    move-result-object v3
+
+    invoke-static {v3}, Lswipe/SwipeManager;->getConfigValue(Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v3
+
+    invoke-static {v0, v1, v3, v2}, Lwork/doubao/gesture/runtime/AppLauncher;->launch(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+
+    :cond_0
+    return-void
+.end method
+"""
+
+APP_LAUNCH_PATCHES: dict[str, list[tuple[str, str]]] = {
+    "FunctionManager.smali": [
+        (
+            ".field public static final ACTION_COUNT:I = 0x15",
+            ".field public static final ACTION_COUNT:I = 0x16",
+        ),
+        (
+            r""".method static constructor <clinit>()V
+    .locals 22
+
+    .line 37
+    const-string v20, "togglebar"
+
+    const-string v21, "openswipe"
+""",
+            r""".method static constructor <clinit>()V
+    .locals 23
+
+    .line 37
+    const-string v20, "togglebar"
+
+    const-string v21, "openswipe"
+
+    const-string v22, "openapp"
+""",
+        ),
+        (
+            r"""    const-string v19, "imepicker"
+
+    filled-new-array/range {v1 .. v21}, [Ljava/lang/String;
+
+    move-result-object v0
+
+    sput-object v0, Lswipe/FunctionManager;->ACTION_MAP:[Ljava/lang/String;
+
+    .line 41
+    const-string v20, "\u4fa7\u680f"
+
+    const-string v21, "\u8bbe\u7f6e"
+""",
+            r"""    const-string v19, "imepicker"
+
+    filled-new-array/range {v1 .. v22}, [Ljava/lang/String;
+
+    move-result-object v0
+
+    sput-object v0, Lswipe/FunctionManager;->ACTION_MAP:[Ljava/lang/String;
+
+    .line 41
+    const-string v20, "\u4fa7\u680f"
+
+    const-string v21, "\u8bbe\u7f6e"
+
+    const-string v22, "\u6253\u5f00\u5e94\u7528"
+""",
+        ),
+        (
+            r"""    const-string v19, "\u8f93\u5165\u6cd5"
+
+    filled-new-array/range {v1 .. v21}, [Ljava/lang/String;
+
+    move-result-object v0
+
+    sput-object v0, Lswipe/FunctionManager;->DISPLAY_NAMES:[Ljava/lang/String;""",
+            r"""    const-string v19, "\u8f93\u5165\u6cd5"
+
+    filled-new-array/range {v1 .. v22}, [Ljava/lang/String;
+
+    move-result-object v0
+
+    sput-object v0, Lswipe/FunctionManager;->DISPLAY_NAMES:[Ljava/lang/String;""",
+        ),
+    ],
+    "SwipeManager.smali": [
+        (
+            ".method public static handleSwipe(III)V\n    .locals 2",
+            ".method public static handleSwipe(III)V\n    .locals 3",
+        ),
+        (
+            r"""    .line 343
+    invoke-static {p0}, Ljava/lang/String;->valueOf(I)Ljava/lang/String;""",
+            r"""    .line 343
+    move v2, p0
+
+    invoke-static {p0}, Ljava/lang/String;->valueOf(I)Ljava/lang/String;""",
+        ),
+        (
+            r"""    .line 348
+    invoke-static {p0}, Lswipe/FunctionManager;->handleAction(Ljava/lang/String;)V
+
+    .line 349
+    invoke-static {}, Lswipe/SwipeManager;->keyboardJniStopInputAndCommitPinyin()V""",
+            r"""    .line 348
+    const-string v1, "openapp"
+
+    invoke-virtual {p0, v1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v1
+
+    if-eqz v1, :cond_openapp_plain
+
+    invoke-static {v2}, Lswipe/FunctionManager;->OpenApp(I)V
+
+    .line 349
+    invoke-static {}, Lswipe/SwipeManager;->keyboardJniStopInputAndCommitPinyin()V
+
+    goto :goto_2
+
+    :cond_openapp_plain
+    invoke-static {p0}, Lswipe/FunctionManager;->handleAction(Ljava/lang/String;)V
+
+    invoke-static {}, Lswipe/SwipeManager;->keyboardJniStopInputAndCommitPinyin()V""",
+        ),
+    ],
+    "SwipeSettingsUI.smali": [
+        (
+            r"""    .line 4690
+    const/16 v6, 0x15
+
+    new-array v7, v6, [Ljava/lang/String;""",
+            r"""    .line 4690
+    const/16 v6, 0x16
+
+    new-array v7, v6, [Ljava/lang/String;""",
+        ),
+        (
+            r"""    .line 4713
+    new-instance v10, Landroid/widget/Button;
+
+    invoke-direct {v10, v0}, Landroid/widget/Button;-><init>(Landroid/content/Context;)V
+
+    .line 4714
+    const-string v12, "\u9009\u62e9\u5e94\u7528"
+
+    invoke-virtual {v10, v12}, Landroid/widget/Button;->setText(Ljava/lang/CharSequence;)V
+
+    .line 4715
+    new-instance v12, Lswipe/SwipeSettingsUI$AppPickerClick;
+
+    const/4 v13, 0x0
+
+    invoke-direct {v12, v0, v6, v13}, Lswipe/SwipeSettingsUI$AppPickerClick;-><init>(Landroid/content/Context;Landroid/widget/EditText;Landroid/widget/EditText;)V
+
+    invoke-virtual {v10, v12}, Landroid/widget/Button;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
+    .line 4716
+    invoke-static {v10}, Lswipe/SwipeSettingsUI;->styleButton(Landroid/widget/Button;)V
+
+    .line 4717
+    invoke-virtual {v2, v10}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+
+    .line 4718
+    new-instance v6, Landroid/widget/EditText;""",
+            r"""    .line 4713
+    const/4 v13, 0x0
+
+    invoke-static {v0, v1, v2, v4}, Lwork/doubao/gesture/runtime/AppLaunchSettings;->addSection(Landroid/content/Context;ILandroid/widget/LinearLayout;Landroid/widget/Spinner;)V
+
+    .line 4718
+    new-instance v6, Landroid/widget/EditText;""",
+        ),
+        (
+            r"""    .line 130
+    sput-object v0, Lswipe/SwipeSettingsUI$ColorSeekBarListener;->saturationSeekBar:Landroid/widget/SeekBar;
+
+    .line 131
+    return-void
+.end method""",
+            r"""    .line 130
+    sput-object v0, Lswipe/SwipeSettingsUI$ColorSeekBarListener;->saturationSeekBar:Landroid/widget/SeekBar;
+
+    invoke-static {}, Lwork/doubao/gesture/runtime/AppLaunchSettings;->release()V
+
+    .line 131
+    return-void
+.end method""",
+        ),
+    ],
+    "SwipeSettingsUI$KeyConfigSaveClick.smali": [
+        (
+            r""".method public onClick(Landroid/content/DialogInterface;I)V
+    .locals 6
+
+    .line 469
+    iget p1, p0, Lswipe/SwipeSettingsUI$KeyConfigSaveClick;->keyCode:I""",
+            r""".method public onClick(Landroid/content/DialogInterface;I)V
+    .locals 6
+
+    .line 468
+    iget v0, p0, Lswipe/SwipeSettingsUI$KeyConfigSaveClick;->keyCode:I
+
+    invoke-static {v0}, Lwork/doubao/gesture/runtime/AppLaunchSettings;->pkgKey(I)Ljava/lang/String;
+
+    move-result-object v1
+
+    invoke-static {}, Lwork/doubao/gesture/runtime/AppLaunchSettings;->currentPkg()Ljava/lang/String;
+
+    move-result-object v2
+
+    invoke-static {v1, v2}, Lswipe/SwipeManager;->saveSwipeConfig(Ljava/lang/String;Ljava/lang/String;)V
+
+    invoke-static {v0}, Lwork/doubao/gesture/runtime/AppLaunchSettings;->modeKey(I)Ljava/lang/String;
+
+    move-result-object v1
+
+    invoke-static {}, Lwork/doubao/gesture/runtime/AppLaunchSettings;->currentMode()Ljava/lang/String;
+
+    move-result-object v2
+
+    invoke-static {v1, v2}, Lswipe/SwipeManager;->saveSwipeConfig(Ljava/lang/String;Ljava/lang/String;)V
+
+    invoke-static {v0}, Lwork/doubao/gesture/runtime/AppLaunchSettings;->actKey(I)Ljava/lang/String;
+
+    move-result-object v1
+
+    invoke-static {}, Lwork/doubao/gesture/runtime/AppLaunchSettings;->currentActivity()Ljava/lang/String;
+
+    move-result-object v2
+
+    invoke-static {v1, v2}, Lswipe/SwipeManager;->saveSwipeConfig(Ljava/lang/String;Ljava/lang/String;)V
+
+    .line 469
+    iget p1, p0, Lswipe/SwipeSettingsUI$KeyConfigSaveClick;->keyCode:I""",
+        ),
+    ],
+    "SwipeSettingsUI$KeySwipeConfigSaveClick.smali": [
+        (
+            r""".method public onClick(Landroid/content/DialogInterface;I)V
+    .locals 1
+
+    .line 1000
+    iget p1, p0, Lswipe/SwipeSettingsUI$KeySwipeConfigSaveClick;->keyCode:I""",
+            r""".method public onClick(Landroid/content/DialogInterface;I)V
+    .locals 2
+
+    .line 999
+    iget p1, p0, Lswipe/SwipeSettingsUI$KeySwipeConfigSaveClick;->keyCode:I
+
+    invoke-static {p1}, Lwork/doubao/gesture/runtime/AppLaunchSettings;->pkgKey(I)Ljava/lang/String;
+
+    move-result-object v0
+
+    const-string v1, "none"
+
+    invoke-static {v0, v1}, Lswipe/SwipeManager;->saveSwipeConfig(Ljava/lang/String;Ljava/lang/String;)V
+
+    invoke-static {p1}, Lwork/doubao/gesture/runtime/AppLaunchSettings;->modeKey(I)Ljava/lang/String;
+
+    move-result-object v0
+
+    invoke-static {v0, v1}, Lswipe/SwipeManager;->saveSwipeConfig(Ljava/lang/String;Ljava/lang/String;)V
+
+    invoke-static {p1}, Lwork/doubao/gesture/runtime/AppLaunchSettings;->actKey(I)Ljava/lang/String;
+
+    move-result-object v0
+
+    invoke-static {v0, v1}, Lswipe/SwipeManager;->saveSwipeConfig(Ljava/lang/String;Ljava/lang/String;)V
+
+    .line 1000
+    iget p1, p0, Lswipe/SwipeSettingsUI$KeySwipeConfigSaveClick;->keyCode:I""",
+        ),
+    ],
+}
+
+
+def apply_app_launch_patches(name: str, text: str) -> str:
+    """Applies the 2.1.9 open-app patches; fails loudly on a donor mismatch."""
+    for old, new in APP_LAUNCH_PATCHES.get(name, []):
+        if old not in text:
+            anchor = old.strip().splitlines()[0][:70]
+            raise SystemExit(f"{name}: open-app patch anchor not found: {anchor}")
+        text = text.replace(old, new, 1)
+    if name == "FunctionManager.smali":
+        if "OpenApp(I)V" not in text:
+            text = text.rstrip("\n") + "\n" + OPENAPP_METHOD
+    return text
+
+
 
 def load_public(path: Path) -> dict[tuple[str, str], int]:
     out: dict[tuple[str, str], int] = {}
@@ -246,6 +586,7 @@ def main() -> int:
             if NINE_KEY_TITLE_OLD not in text:
                 raise SystemExit("SwipeSettingsUI 9-key section title not found (unexpected donor)")
             text = text.replace(NINE_KEY_TITLE_OLD, NINE_KEY_TITLE_NEW, 1)
+        text = apply_app_launch_patches(p.name, text)
         (stage / p.name).write_text(text, encoding="utf-8")
         copied += 1
     if copied < 200:

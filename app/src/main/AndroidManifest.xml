@@ -2,6 +2,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="work.doubao.gesture">
 
+    <!-- The module process enumerates every launchable app for the gesture
+         picker; the IME process cannot (package visibility on Android 11+). -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+
+    <!-- Lets the module process start an activity from the background, which is
+         how apps invisible to the IME process get launched. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
     <application
         android:allowBackup="false"
         android:extractNativeLibs="true"
@@ -30,5 +38,32 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Runs in the module's own process so the full app list is visible. -->
+        <provider
+            android:name=".runtime.AppListProvider"
+            android:authorities="work.doubao.gesture.applist"
+            android:exported="true"
+            android:process=":applist" />
+
+        <!-- Dumps the full app list to a file the root shell can read. -->
+        <receiver
+            android:name=".runtime.AppListReceiver"
+            android:exported="true"
+            android:process=":applist">
+            <intent-filter>
+                <action android:name="work.doubao.gesture.action.DUMP_APPS" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Starts apps from the module process (full package visibility). -->
+        <receiver
+            android:name=".runtime.LaunchReceiver"
+            android:exported="true"
+            android:process=":applist">
+            <intent-filter>
+                <action android:name="work.doubao.gesture.action.LAUNCH" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

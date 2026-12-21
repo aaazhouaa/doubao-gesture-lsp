@@ -868,6 +868,8 @@
     .line 130
     sput-object v0, Lswipe/SwipeSettingsUI$ColorSeekBarListener;->saturationSeekBar:Landroid/widget/SeekBar;
 
+    invoke-static {}, Lwork/doubao/gesture/runtime/AppLaunchSettings;->release()V
+
     .line 131
     return-void
 .end method
@@ -7874,7 +7876,7 @@
     invoke-direct {v4, v0}, Landroid/widget/Spinner;-><init>(Landroid/content/Context;)V
 
     .line 4690
-    const/16 v6, 0x15
+    const/16 v6, 0x16
 
     new-array v7, v6, [Ljava/lang/String;
 
@@ -8009,29 +8011,9 @@
     invoke-virtual {v2, v6}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
 
     .line 4713
-    new-instance v10, Landroid/widget/Button;
-
-    invoke-direct {v10, v0}, Landroid/widget/Button;-><init>(Landroid/content/Context;)V
-
-    .line 4714
-    const-string v12, "\u9009\u62e9\u5e94\u7528"
-
-    invoke-virtual {v10, v12}, Landroid/widget/Button;->setText(Ljava/lang/CharSequence;)V
-
-    .line 4715
-    new-instance v12, Lswipe/SwipeSettingsUI$AppPickerClick;
-
     const/4 v13, 0x0
 
-    invoke-direct {v12, v0, v6, v13}, Lswipe/SwipeSettingsUI$AppPickerClick;-><init>(Landroid/content/Context;Landroid/widget/EditText;Landroid/widget/EditText;)V
-
-    invoke-virtual {v10, v12}, Landroid/widget/Button;->setOnClickListener(Landroid/view/View$OnClickListener;)V
-
-    .line 4716
-    invoke-static {v10}, Lswipe/SwipeSettingsUI;->styleButton(Landroid/widget/Button;)V
-
-    .line 4717
-    invoke-virtual {v2, v10}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+    invoke-static {v0, v1, v2, v4}, Lwork/doubao/gesture/runtime/AppLaunchSettings;->addSection(Landroid/content/Context;ILandroid/widget/LinearLayout;Landroid/widget/Spinner;)V
 
     .line 4718
     new-instance v6, Landroid/widget/EditText;

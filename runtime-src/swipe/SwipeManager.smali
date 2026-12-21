@@ -2035,7 +2035,7 @@
 .end method
 
 .method public static handleSwipe(III)V
-    .locals 2
+    .locals 3
     .annotation system Ldalvik/annotation/Throws;
         value = {
             Landroid/os/RemoteException;
@@ -2186,6 +2186,8 @@
     if-eqz p0, :cond_a
 
     .line 343
+    move v2, p0
+
     invoke-static {p0}, Ljava/lang/String;->valueOf(I)Ljava/lang/String;
 
     move-result-object p0
@@ -2235,9 +2237,24 @@
     if-nez p1, :cond_8
 
     .line 348
-    invoke-static {p0}, Lswipe/FunctionManager;->handleAction(Ljava/lang/String;)V
+    const-string v1, "openapp"
+
+    invoke-virtual {p0, v1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v1
+
+    if-eqz v1, :cond_openapp_plain
+
+    invoke-static {v2}, Lswipe/FunctionManager;->OpenApp(I)V
 
     .line 349
+    invoke-static {}, Lswipe/SwipeManager;->keyboardJniStopInputAndCommitPinyin()V
+
+    goto :goto_2
+
+    :cond_openapp_plain
+    invoke-static {p0}, Lswipe/FunctionManager;->handleAction(Ljava/lang/String;)V
+
     invoke-static {}, Lswipe/SwipeManager;->keyboardJniStopInputAndCommitPinyin()V
 
     .line 351

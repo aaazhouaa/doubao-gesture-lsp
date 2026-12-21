@@ -48,7 +48,30 @@
 
 # virtual methods
 .method public onClick(Landroid/content/DialogInterface;I)V
-    .locals 1
+    .locals 2
+
+    .line 999
+    iget p1, p0, Lswipe/SwipeSettingsUI$KeySwipeConfigSaveClick;->keyCode:I
+
+    invoke-static {p1}, Lwork/doubao/gesture/runtime/AppLaunchSettings;->pkgKey(I)Ljava/lang/String;
+
+    move-result-object v0
+
+    const-string v1, "none"
+
+    invoke-static {v0, v1}, Lswipe/SwipeManager;->saveSwipeConfig(Ljava/lang/String;Ljava/lang/String;)V
+
+    invoke-static {p1}, Lwork/doubao/gesture/runtime/AppLaunchSettings;->modeKey(I)Ljava/lang/String;
+
+    move-result-object v0
+
+    invoke-static {v0, v1}, Lswipe/SwipeManager;->saveSwipeConfig(Ljava/lang/String;Ljava/lang/String;)V
+
+    invoke-static {p1}, Lwork/doubao/gesture/runtime/AppLaunchSettings;->actKey(I)Ljava/lang/String;
+
+    move-result-object v0
+
+    invoke-static {v0, v1}, Lswipe/SwipeManager;->saveSwipeConfig(Ljava/lang/String;Ljava/lang/String;)V
 
     .line 1000
     iget p1, p0, Lswipe/SwipeSettingsUI$KeySwipeConfigSaveClick;->keyCode:I

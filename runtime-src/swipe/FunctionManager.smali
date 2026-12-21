@@ -4,7 +4,7 @@
 
 
 # static fields
-.field public static final ACTION_COUNT:I = 0x15
+.field public static final ACTION_COUNT:I = 0x16
 
 .field public static final ACTION_MAP:[Ljava/lang/String;
 
@@ -19,12 +19,14 @@
 
 # direct methods
 .method static constructor <clinit>()V
-    .locals 22
+    .locals 23
 
     .line 37
     const-string v20, "togglebar"
 
     const-string v21, "openswipe"
+
+    const-string v22, "openapp"
 
     const-string v1, "none"
 
@@ -64,7 +66,7 @@
 
     const-string v19, "imepicker"
 
-    filled-new-array/range {v1 .. v21}, [Ljava/lang/String;
+    filled-new-array/range {v1 .. v22}, [Ljava/lang/String;
 
     move-result-object v0
 
@@ -74,6 +76,8 @@
     const-string v20, "\u4fa7\u680f"
 
     const-string v21, "\u8bbe\u7f6e"
+
+    const-string v22, "\u6253\u5f00\u5e94\u7528"
 
     const-string v1, "\u65e0"
 
@@ -113,7 +117,7 @@
 
     const-string v19, "\u8f93\u5165\u6cd5"
 
-    filled-new-array/range {v1 .. v21}, [Ljava/lang/String;
+    filled-new-array/range {v1 .. v22}, [Ljava/lang/String;
 
     move-result-object v0
 
@@ -4192,4 +4196,57 @@
     const/4 v0, 0x0
 
     return-object v0
+.end method
+
+.method public static OpenApp(I)V
+    .locals 4
+
+    invoke-static {}, Lcom/bytedance/android/doubaoime/KeyboardJni;->getService()Lcom/bytedance/android/doubaoime/ImeService;
+
+    move-result-object v0
+
+    if-eqz v0, :cond_0
+
+    invoke-virtual {v0}, Lcom/bytedance/android/doubaoime/ImeService;->getApplicationContext()Landroid/content/Context;
+
+    move-result-object v0
+
+    if-eqz v0, :cond_0
+
+    invoke-static {p0}, Lwork/doubao/gesture/runtime/AppLaunchSettings;->pkgKey(I)Ljava/lang/String;
+
+    move-result-object v1
+
+    invoke-static {v1}, Lswipe/SwipeManager;->getConfigValue(Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v1
+
+    const-string v2, "none"
+
+    invoke-virtual {v1, v2}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v2
+
+    if-nez v2, :cond_0
+
+    invoke-static {p0}, Lwork/doubao/gesture/runtime/AppLaunchSettings;->modeKey(I)Ljava/lang/String;
+
+    move-result-object v2
+
+    invoke-static {v2}, Lswipe/SwipeManager;->getConfigValue(Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v2
+
+    invoke-static {p0}, Lwork/doubao/gesture/runtime/AppLaunchSettings;->actKey(I)Ljava/lang/String;
+
+    move-result-object v3
+
+    invoke-static {v3}, Lswipe/SwipeManager;->getConfigValue(Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v3
+
+    invoke-static {v0, v1, v3, v2}, Lwork/doubao/gesture/runtime/AppLauncher;->launch(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+
+    :cond_0
+    return-void
 .end method

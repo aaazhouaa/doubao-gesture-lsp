@@ -75,6 +75,39 @@
 .method public onClick(Landroid/content/DialogInterface;I)V
     .locals 6
 
+    .line 468
+    iget v0, p0, Lswipe/SwipeSettingsUI$KeyConfigSaveClick;->keyCode:I
+
+    invoke-static {v0}, Lwork/doubao/gesture/runtime/AppLaunchSettings;->pkgKey(I)Ljava/lang/String;
+
+    move-result-object v1
+
+    invoke-static {}, Lwork/doubao/gesture/runtime/AppLaunchSettings;->currentPkg()Ljava/lang/String;
+
+    move-result-object v2
+
+    invoke-static {v1, v2}, Lswipe/SwipeManager;->saveSwipeConfig(Ljava/lang/String;Ljava/lang/String;)V
+
+    invoke-static {v0}, Lwork/doubao/gesture/runtime/AppLaunchSettings;->modeKey(I)Ljava/lang/String;
+
+    move-result-object v1
+
+    invoke-static {}, Lwork/doubao/gesture/runtime/AppLaunchSettings;->currentMode()Ljava/lang/String;
+
+    move-result-object v2
+
+    invoke-static {v1, v2}, Lswipe/SwipeManager;->saveSwipeConfig(Ljava/lang/String;Ljava/lang/String;)V
+
+    invoke-static {v0}, Lwork/doubao/gesture/runtime/AppLaunchSettings;->actKey(I)Ljava/lang/String;
+
+    move-result-object v1
+
+    invoke-static {}, Lwork/doubao/gesture/runtime/AppLaunchSettings;->currentActivity()Ljava/lang/String;
+
+    move-result-object v2
+
+    invoke-static {v1, v2}, Lswipe/SwipeManager;->saveSwipeConfig(Ljava/lang/String;Ljava/lang/String;)V
+
     .line 469
     iget p1, p0, Lswipe/SwipeSettingsUI$KeyConfigSaveClick;->keyCode:I
 
