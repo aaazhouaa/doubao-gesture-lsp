@@ -401,6 +401,16 @@ public final class Bridge {
         return refreshKbdType();
     }
 
+    /**
+     * Drops the cached board type.  Call this right before the host may
+     * switch boards (e.g. on touch up for the 123 / 返回 keys) so the next
+     * draw reads the new native type instead of the previous board's.
+     */
+    public static void invalidateKbdType() {
+        kbdTypeCache = -2;
+        kbdTypeAt = 0L;
+    }
+
     /** Forces a native board-type read; used at touch DOWN and after keyboard switches. */
     public static int refreshKbdType() {
         try {

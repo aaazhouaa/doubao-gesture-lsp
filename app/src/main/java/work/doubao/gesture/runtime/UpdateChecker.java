@@ -41,7 +41,7 @@ import java.util.regex.Pattern;
  */
 public final class UpdateChecker {
     /** Keep in sync with app/build.gradle versionName. */
-    public static final String CURRENT_VERSION = "2.1.26";
+    public static final String CURRENT_VERSION = "2.1.27";
 
     private static final String REPO = "screaminrain/doubao-gesture-lsp";
     public static final String RELEASES_PAGE =

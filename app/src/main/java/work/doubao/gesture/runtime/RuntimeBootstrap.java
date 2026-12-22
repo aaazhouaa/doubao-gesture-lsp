@@ -350,18 +350,56 @@ public final class RuntimeBootstrap {
             Object rect = param.args[rectIndex];
             if (!(text instanceof String) || !(rect instanceof Rect)) return;
             int kbdType = Bridge.currentKbdType();
-            if (!KeyMap.isSupportedBoard(kbdType)) return;
             String caption = (String) text;
+            Rect captionRect = (Rect) rect;
+            // A board switch rebuilds the keyboard, but the first redraw can
+            // still happen inside currentKbdType()'s 150 ms cache window and
+            // therefore use the previous board's type.  That made the draw
+            // hook classify the new board's main captions as secondary text
+            // and skip the swipe-symbol rewrite, leaving the host's default
+            // ficon labels on screen while the gesture already committed the
+            // configured symbol.  Re-read the native type as soon as a key
+            // sized caption does not belong to the cached board.
+            if (isKeySized(view, captionRect)
+                    && !KeyMap.isMainCaption(kbdType, caption)
+                    && plausibleMainCaption(caption)
+                    && !boardOwnsCaption(kbdType, caption)) {
+                int fresh = Bridge.refreshKbdType();
+                if (KeyMap.isMainCaption(fresh, caption)) kbdType = fresh;
+            }
+            if (!KeyMap.isSupportedBoard(kbdType)) return;
             if (KeyMap.isMainCaption(kbdType, caption)) {
                 KeyMap.record(kbdType, caption, (Rect) rect, view.getWidth(), view.getHeight());
                 return;
             }
             if (privateOverload) {
-                replaceSwipeSymbol(view, kbdType, caption, (Rect) rect, param);
+                replaceSwipeSymbol(view, kbdType, caption, captionRect, param);
             }
         } catch (Throwable error) {
             Bridge.logError("draw capture", error);
         }
+    }
+
+    private static boolean isKeySized(View view, Rect rect) {
+        int height = view.getHeight();
+        return height <= 0 || rect.height() >= height * 0.09f;
+    }
+
+    private static boolean plausibleMainCaption(String caption) {
+        String text = KeyMap.normalizeCaption(caption);
+        if (text.isEmpty()) return false;
+        if (text.length() == 1) {
+            char c = text.charAt(0);
+            return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
+        }
+        int code = KeyMap.keycodeForText(text);
+        return code >= 49 && code <= 57;
+    }
+
+    private static boolean boardOwnsCaption(int kbdType, String caption) {
+        if (!KeyMap.isNumberBoard(kbdType)) return false;
+        String text = KeyMap.normalizeCaption(caption);
+        return text.length() == 1 && text.charAt(0) >= '0' && text.charAt(0) <= '9';
     }
 
     private static boolean configured(String value) {
@@ -390,6 +428,13 @@ public final class RuntimeBootstrap {
         if (owner == 0) return;
         Rect ownerRect = KeyMap.ownerRectAt(kbdType, rect.centerX(), rect.centerY());
         if (ownerRect == null) return;
+        // Never rewrite the primary key caption itself.  Use the same caption
+        // rule as KeyMap: on the 9-key board the primary caption is the letter
+        // group ("ABC"...), while the small upper badge is the digit "2"...
+        // Its numeric code happens to equal the group keycode (50), so the old
+        // keycode comparison wrongly treated the badge as the main caption and
+        // left 9-key up-swipe symbols un-rendered.
+        if (KeyMap.isMainCaption(kbdType, original)) return;
         // Swipe labels are drawn from the lower third of the main caption's
         // rectangle by ThemeManager.drawSwipeLabel().  Only rewrite the small
         // upper secondary glyph; otherwise a configured up-swipe symbol would
@@ -398,13 +443,6 @@ public final class RuntimeBootstrap {
         long ownerArea = (long) ownerRect.width() * ownerRect.height();
         if (ownerArea > 0 && rectArea * 100L > ownerArea * 90L) return;
         if (rect.centerY() > ownerRect.top + ownerRect.height() * 0.66f) return;
-        // Never rewrite the primary key caption itself.  Use the same caption
-        // rule as KeyMap: on the 9-key board the primary caption is the letter
-        // group ("ABC"...), while the small upper badge is the digit "2"...
-        // Its numeric code happens to equal the group keycode (50), so the old
-        // keycode comparison wrongly treated the badge as the main caption and
-        // left 9-key up-swipe symbols un-rendered.
-        if (KeyMap.isMainCaption(kbdType, original)) return;
         String symbol = config("swipe_symbol_" + owner);
         String display = config("swipe_symbol_display_" + owner);
         boolean hasSymbol = configured(symbol);
@@ -481,17 +519,22 @@ public final class RuntimeBootstrap {
         int index = event.getActionIndex();
         float x = event.getX(index);
         float y = event.getY(index);
+        int touchX = Math.round(x);
+        int touchY = Math.round(y);
 
         if (action == MotionEvent.ACTION_DOWN) {
             state.reset();
             state.startX = x;
             state.startY = y;
-            int kbd = Bridge.refreshKbdType();
+            // Ordinary letter taps stay on the same board.  Reuse the cached
+            // type instead of crossing into the native IME on every key down;
+            // board-changing keys still invalidate the cache on touch up.
+            int kbd = Bridge.currentKbdType();
             state.kbdType = kbd;
-            state.code = KeyMap.isNumberBoard(kbd) ? 0 : KeyMap.lookup(kbd, Math.round(x), Math.round(y));
+            state.code = KeyMap.isNumberBoard(kbd) ? 0 : KeyMap.lookup(kbd, touchX, touchY);
             Bridge.setCurrentKeycode(state.code);
-            invokeHandleSwipe(0, Math.round(x), Math.round(y));
-            playDownEffects(view, Math.round(x), Math.round(y));
+            invokeHandleSwipe(0, touchX, touchY);
+            playDownEffects(view, touchX, touchY);
             return;
         }
         if (action == MotionEvent.ACTION_POINTER_DOWN) {
@@ -513,7 +556,7 @@ public final class RuntimeBootstrap {
                 state.consumed = true;
                 state.direction = TouchState.DIRECTION_DOWN;
                 Bridge.setCurrentKeycode(state.code);
-                invokeHandleSwipe(2, Math.round(x), Math.round(y));
+                invokeHandleSwipe(2, touchX, touchY);
                 replaceWithCancel(param, event);
                 return;
             }
@@ -530,6 +573,7 @@ public final class RuntimeBootstrap {
             return;
         }
         if (action == MotionEvent.ACTION_UP) {
+            boolean maySwitchBoard = state.code == 0;
             if (state.consumed) {
                 int direction = state.direction;
                 int code = state.code;
@@ -537,21 +581,28 @@ public final class RuntimeBootstrap {
                 state.reset();
                 if (direction == TouchState.DIRECTION_DOWN) {
                     Bridge.setCurrentKeycode(code);
-                    invokeHandleSwipe(1, Math.round(x), Math.round(y));
+                    invokeHandleSwipe(1, touchX, touchY);
                 } else if (direction == TouchState.DIRECTION_UP_SYMBOL) {
                     Bridge.stopInputAndCommitPinyin();
                     Bridge.commitText(symbol);
                     Bridge.resetCurrentKeycode();
                 }
+                if (maySwitchBoard) Bridge.invalidateKbdType();
                 param.setResult(Boolean.TRUE);
                 return;
             }
             state.reset();
+            // 123 / 返回 and other unmapped keys may switch boards on touch up.
+            // A mapped letter key does not, so keep its type cached for the next
+            // tap and for the candidate redraw that follows this touch event.
+            if (maySwitchBoard) Bridge.invalidateKbdType();
             return;
         }
         if (action == MotionEvent.ACTION_CANCEL) {
             boolean consumed = state.consumed;
+            boolean maySwitchBoard = state.code == 0;
             state.reset();
+            if (maySwitchBoard) Bridge.invalidateKbdType();
             if (consumed) param.setResult(Boolean.TRUE);
             return;
         }
