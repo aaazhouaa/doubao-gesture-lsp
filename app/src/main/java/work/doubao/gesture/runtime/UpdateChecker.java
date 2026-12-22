@@ -17,6 +17,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
@@ -40,14 +41,30 @@ import java.util.regex.Pattern;
  */
 public final class UpdateChecker {
     /** Keep in sync with app/build.gradle versionName. */
-    public static final String CURRENT_VERSION = "2.1.23";
+    public static final String CURRENT_VERSION = "2.1.24";
 
     private static final String REPO = "screaminrain/doubao-gesture-lsp";
     public static final String RELEASES_PAGE =
             "https://github.com/" + REPO + "/releases/latest";
     public static final String PROJECT_URL = "https://github.com/screaminrain/doubao-gesture-lsp";
 
-    private static final int TIMEOUT_MS = 8000;
+    private static final int TIMEOUT_MS = 2500;
+    private static final String JSDELIVR_DATA =
+            "https://data.jsdelivr.com/v1/packages/gh/" + REPO;
+    private static final String JSDELIVR_README =
+            "https://cdn.jsdelivr.net/gh/" + REPO + "@main/README.md";
+    private static final String FASTLY_README =
+            "https://fastly.jsdelivr.net/gh/" + REPO + "@main/README.md";
+    private static final String GCORE_README =
+            "https://gcore.jsdelivr.net/gh/" + REPO + "@main/README.md";
+    private static final String STATICALLY_README =
+            "https://cdn.statically.io/gh/" + REPO + "/main/README.md";
+    private static final String GITHACK_README =
+            "https://raw.githack.com/" + REPO + "/main/README.md";
+    private static final String RAW_README =
+            "https://raw.githubusercontent.com/" + REPO + "/main/README.md";
+    private static final String GITHUB_API =
+            "https://api.github.com/repos/" + REPO + "/releases/latest";
 
     private UpdateChecker() {
     }
@@ -228,6 +245,50 @@ public final class UpdateChecker {
      * such quota.
      */
     private static JSONObject fetchLatest() throws Exception {
+        Exception lastError = null;
+        long deadline = System.currentTimeMillis() + 5000;
+
+        // 1) jsDelivr data API: mirrors GitHub tags and is reachable on mainland networks.
+        try {
+            JSONObject data = fetchJson(JSDELIVR_DATA);
+            JSONArray versions = data.optJSONArray("versions");
+            String best = "";
+            if (versions != null) {
+                for (int i = 0; i < versions.length(); i++) {
+                    JSONObject item = versions.optJSONObject(i);
+                    if (item == null) continue;
+                    String candidate = item.optString("version", "").trim();
+                    if (compareVersions(candidate, best) > 0) best = candidate;
+                }
+            }
+            if (!best.isEmpty()) return releaseInfo(best);
+        } catch (Throwable error) {
+            lastError = new IOException(error.getClass().getSimpleName() + ": " + error.getMessage());
+        }
+
+        // 2) jsDelivr / fastly CDN / raw GitHub README: contains the current version number.
+        String[] textUrls = new String[]{JSDELIVR_README, FASTLY_README, GCORE_README,
+                STATICALLY_README, GITHACK_README, RAW_README};
+        for (String url : textUrls) {
+            if (System.currentTimeMillis() >= deadline) break;
+            try {
+                String tag = extractVersionNumber(fetchText(url, "text/plain"));
+                if (tag != null && !tag.isEmpty()) return releaseInfo(tag);
+            } catch (Throwable error) {
+                lastError = new IOException(error.getClass().getSimpleName() + ": " + error.getMessage());
+            }
+        }
+
+        // 3) api.github.com JSON (unauthenticated 60/hour: last resort only).
+        try {
+            JSONObject api = fetchJson(GITHUB_API);
+            String tag = api.optString("tag_name", "").trim();
+            if (!tag.isEmpty()) return releaseInfo(tag);
+        } catch (Throwable error) {
+            lastError = new IOException(error.getClass().getSimpleName() + ": " + error.getMessage());
+        }
+
+        // 4) github.com /releases/latest redirect page (may be blocked; keep as last fallback).
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL(RELEASES_PAGE).openConnection();
@@ -242,17 +303,60 @@ public final class UpdateChecker {
             InputStream stream = code >= 200 && code < 300
                     ? connection.getInputStream() : connection.getErrorStream();
             String text = readAll(stream);
-            if (code < 200 || code >= 300) {
-                throw new IOException("HTTP " + code);
-            }
+            if (code < 200 || code >= 300) throw new IOException("HTTP " + code);
             String tag = extractTag(finalUrl);
             if (tag == null || tag.isEmpty()) tag = extractTagFromHtml(text);
-            if (tag == null || tag.isEmpty()) throw new IOException("无法解析最新版本号");
-            JSONObject info = new JSONObject();
-            info.put("tag_name", tag);
-            info.put("body", "");
-            info.put("html_url", finalUrl.indexOf("/releases/tag/") >= 0 ? finalUrl : RELEASES_PAGE);
-            return info;
+            if (tag != null && !tag.isEmpty()) return releaseInfo(tag);
+        } catch (Throwable error) {
+            lastError = new IOException(error.getClass().getSimpleName() + ": " + error.getMessage());
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+
+        throw lastError == null ? new IOException("所有更新源均失败") : lastError;
+    }
+
+    private static JSONObject releaseInfo(String rawTag) throws Exception {
+        String tag = rawTag == null ? "" : rawTag.trim();
+        if (!tag.startsWith("v") && !tag.startsWith("V")) tag = "v" + tag;
+        JSONObject info = new JSONObject();
+        info.put("tag_name", tag);
+        info.put("body", "");
+        info.put("html_url", "https://github.com/" + REPO + "/releases/tag/" + tag);
+        return info;
+    }
+
+    private static String extractVersionNumber(String text) {
+        if (text == null) return null;
+        Matcher m = Pattern.compile("\\d+\\.\\d+\\.\\d+").matcher(text);
+        String best = null;
+        while (m.find()) {
+            String candidate = m.group();
+            if (best == null || compareVersions(candidate, best) > 0) best = candidate;
+        }
+        return best;
+    }
+
+    private static JSONObject fetchJson(String url) throws Exception {
+        return new JSONObject(fetchText(url, "application/json"));
+    }
+
+    private static String fetchText(String url, String accept) throws Exception {
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(url).openConnection();
+            connection.setRequestMethod("GET");
+            connection.setConnectTimeout(TIMEOUT_MS);
+            connection.setReadTimeout(TIMEOUT_MS);
+            connection.setInstanceFollowRedirects(true);
+            connection.setRequestProperty("Accept", accept);
+            connection.setRequestProperty("User-Agent", "DoubaoGestureLSP/" + CURRENT_VERSION);
+            int code = connection.getResponseCode();
+            InputStream stream = code >= 200 && code < 300
+                    ? connection.getInputStream() : connection.getErrorStream();
+            String text = readAll(stream);
+            if (code < 200 || code >= 300) throw new IOException("HTTP " + code);
+            return text;
         } finally {
             if (connection != null) connection.disconnect();
         }
