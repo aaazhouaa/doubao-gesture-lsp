@@ -194,9 +194,10 @@ public final class RuntimeBootstrap {
     }
 
     private static File extractRuntimeDex(Context context) throws Exception {
-        InputStream in = RuntimeBootstrap.class.getClassLoader().getResourceAsStream("swipe.dex");
+        String runtimeAsset = runtimeAssetName(context);
+        InputStream in = RuntimeBootstrap.class.getClassLoader().getResourceAsStream(runtimeAsset);
         if (in == null) {
-            throw new IllegalStateException("bundled swipe.dex resource missing");
+            throw new IllegalStateException("bundled " + runtimeAsset + " resource missing");
         }
         byte[] bytes;
         try (InputStream source = in; ByteArrayOutputStream buffer = new ByteArrayOutputStream()) {
@@ -230,6 +231,17 @@ public final class RuntimeBootstrap {
         }
         out.setReadOnly();
         return out;
+    }
+
+    /** 1.5.10 uses the 2.1.24 runtime (old obfuscated names); 1.5.11 uses swipe.dex. */
+    private static String runtimeAssetName(Context context) {
+        try {
+            int versionCode = context.getPackageManager()
+                    .getPackageInfo(TARGET_PACKAGE, 0).versionCode;
+            if (versionCode < 100511012) return "swipe_1_5_10.dex";
+        } catch (Throwable ignored) {
+        }
+        return "swipe.dex";
     }
 
     private static void resolveRuntime() throws Exception {
@@ -677,29 +689,39 @@ public final class RuntimeBootstrap {
         final boolean hasSwitchCase = switchCase != null;
         final Class<?> rootClass = Class.forName(
                 "com.bytedance.android.input.keyboard.areacontrol.InputViewRoot", true, targetLoader);
-        Class<?> callbackCandidate = null;
-        try {
-            callbackCandidate = Class.forName("iv0.a", true, targetLoader); // 1.5.11
-        } catch (Throwable ignored) {
+        // The callback interface (jv0.a on 1.5.10 -> iv0.a on 1.5.11) and the
+        // implementation class (u2 -> v2) were repackaged. Discover the N0
+        // overload from its signature instead of hard-coding either name.
+        Method hideMethod = null;
+        Class<?> callbackInterface = null;
+        for (Method candidate : rootClass.getDeclaredMethods()) {
+            if (!"N0".equals(candidate.getName())) continue;
+            Class<?>[] types = candidate.getParameterTypes();
+            if (types.length == 4 && types[0] == boolean.class && types[1] == int.class
+                    && types[2] == boolean.class) {
+                hideMethod = candidate;
+                callbackInterface = types[3];
+                break;
+            }
         }
-        if (callbackCandidate == null) {
-            callbackCandidate = Class.forName("jv0.a", true, targetLoader); // 1.5.10
+        if (hideMethod == null) throw new NoSuchMethodException("InputViewRoot.N0");
+        final Method hideContainer = hideMethod;
+        final Class<?> callbackInterfaceFinal = callbackInterface;
+        Constructor<?> hideCtor = null;
+        for (String candidateName : new String[]{
+                "com.bytedance.android.input.keyboard.areacontrol.v2",
+                "com.bytedance.android.input.keyboard.areacontrol.u2"}) {
+            try {
+                Class<?> candidateClass = Class.forName(candidateName, true, targetLoader);
+                if (callbackInterfaceFinal.isAssignableFrom(candidateClass)) {
+                    hideCtor = candidateClass.getConstructor(rootClass, boolean.class);
+                    break;
+                }
+            } catch (Throwable ignored) {
+            }
         }
-        final Class<?> callbackInterface = callbackCandidate;
-        final Method hideContainer = rootClass.getMethod("N0", boolean.class, int.class,
-                boolean.class, callbackInterface);
-        Class<?> hideCallbackCandidate = null;
-        try {
-            hideCallbackCandidate = Class.forName(
-                    "com.bytedance.android.input.keyboard.areacontrol.v2", true, targetLoader); // 1.5.11
-        } catch (Throwable ignored) {
-        }
-        if (hideCallbackCandidate == null) {
-            hideCallbackCandidate = Class.forName(
-                    "com.bytedance.android.input.keyboard.areacontrol.u2", true, targetLoader); // 1.5.10
-        }
-        final Class<?> hideCallbackClass = hideCallbackCandidate;
-        final Constructor<?> hideCallbackCtor = hideCallbackClass.getConstructor(rootClass, boolean.class);
+        if (hideCtor == null) throw new NoSuchMethodException("InputViewRoot hide callback");
+        final Constructor<?> hideCallbackCtor = hideCtor;
 
         XposedBridge.hookMethod(onClick, new XC_MethodHook() {
             @Override
