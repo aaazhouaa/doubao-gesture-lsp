@@ -1,8 +1,8 @@
-# 豆包下滑手势 · 独立 LSPosed 模块 2.1.21
+# 豆包下滑手势 · 独立 LSPosed 模块 2.1.22
 
 面向**官方豆包输入法 `1.5.10`（versionCode `100510012`，`com.bytedance.android.doubaoime`）**的独立 LSPosed 模块，包名 `work.doubao.gesture`。模块不修改官方 APK，不依赖修改版输入法的 `libdbi.so` / `liblsplant.so`。
 
-当前版本 `2.1.21`（`versionCode 20031`）：支持 9 键（T9）与 26 键的上滑/下滑配置；下滑动作 **「打开应用」** 可选小窗启动；**「自定义下滑指令」的 `app:<包名>` 与裸 URI（如 `aitoolbar://scan`）也使用同键的小窗口模式**（2.1.17/2.1.18）；小窗能力/悬浮窗说明文字为红色；「选择应用」的「本进程受限」提示文字为红色；设置页底部「检测更新」卡片（「检查更新」+「GitHub」双按钮）。
+当前版本 `2.1.22`（`versionCode 20032`）：支持 9 键（T9）与 26 键的上滑/下滑配置；下滑动作 **「打开应用」** 可选小窗启动；**「自定义下滑指令」的 `app:<包名>` 与裸 URI（如 `aitoolbar://scan`）也使用同键的小窗口模式**（2.1.17/2.1.18）；小窗能力/悬浮窗说明文字为红色；「选择应用」的「本进程受限」提示文字为红色；设置页底部「检测更新」卡片（「检查更新」+「GitHub」双按钮，网页跳转检测，无 API 限流）。
 
 ## 交付物
 
@@ -16,6 +16,7 @@
 | [tools/sign-release.ps1](tools/sign-release.ps1) | 单测、release 构建、zipalign、签名、验签脚本 |
 | [tools/build-dex.ps1](tools/build-dex.ps1) | runtime-src → `app/src/main/resources/swipe.dex` 一键重汇编（自动建 smali-runner） |
 | [tools/rebuild.ps1](tools/rebuild.ps1) | 一键：build-dex + sign-release |
+| [docs/CHANGELOG-2.1.22.md](docs/CHANGELOG-2.1.22.md) | 2.1.22：修复旧版检测更新 HTTP 403（GitHub API 限流） |
 | [docs/CHANGELOG-2.1.21.md](docs/CHANGELOG-2.1.21.md) | 2.1.21：检测更新卡片文案与双按钮改版 |
 | [docs/CHANGELOG-2.1.20.md](docs/CHANGELOG-2.1.20.md) | 2.1.20：设置页底部「检测更新」（GitHub Releases，无需自建服务器） |
 | [docs/CHANGELOG-2.1.19.md](docs/CHANGELOG-2.1.19.md) | 2.1.19：应用选择器「本进程受限」提示文字标红 |
@@ -28,6 +29,7 @@
 | [docs/CHANGELOG-2.1.11.md](docs/CHANGELOG-2.1.11.md) | 2.1.11：小窗选项精简 + root 通道应用列表 |
 | [docs/CHANGELOG-2.1.10.md](docs/CHANGELOG-2.1.10.md) | 2.1.10：修复小窗不生效、应用列表不全、重复按钮 |
 | [docs/CHANGELOG-2.1.9.md](docs/CHANGELOG-2.1.9.md) | 2.1.9：新增下滑「打开应用」动作与小窗启动 |
+| [docs/MAINTENANCE-2.1.22.md](docs/MAINTENANCE-2.1.22.md) | 2.1.22 维护手册：检测更新 HTTP 403 修复 |
 | [docs/MAINTENANCE-2.1.21.md](docs/MAINTENANCE-2.1.21.md) | 2.1.21 维护手册：检测更新卡片改版 |
 | [docs/MAINTENANCE-2.1.20.md](docs/MAINTENANCE-2.1.20.md) | 2.1.20 维护手册：检测更新（GitHub Releases） |
 | [docs/MAINTENANCE-2.1.19.md](docs/MAINTENANCE-2.1.19.md) | 2.1.19 维护手册：应用选择器受限提示标红 |
@@ -35,10 +37,10 @@
 | [docs/MAINTENANCE-2.1.16.md](docs/MAINTENANCE-2.1.16.md) | 2.1.16 维护手册：一页速查（下次更新构建）、打开应用/小窗改动、失效速查 |
 | [docs/MAINTENANCE-2.1.8.md](docs/MAINTENANCE-2.1.8.md) | 2.1.8 基础维护手册：代码地图、下次升级适配流程、安全清单、失效速查 |
 
-校验值（2.1.21）：
+校验值（2.1.22）：
 
 ```text
-APK SHA-256        0AD19379464D697B967ED5492D7AA6F99F70E9E0514BAC3DCFF8689E734F75D7
+APK SHA-256        BC923331E13DD49CE82EF4CA798A1F1145E8D8CCB463F03884F71DE352EFAD90
 签名证书 SHA-256    53e7b4c9a76b4fa767c8d1596aadab54b3d5d276ecf2e14596b98d105c25a7e8
 ```
 
@@ -204,6 +206,7 @@ python tools\build-swipe-dex.py `
 
 ## 维护入口
 
+- 2.1.22 维护手册（检测更新 HTTP 403 修复）：[docs/MAINTENANCE-2.1.22.md](docs/MAINTENANCE-2.1.22.md)
 - 2.1.21 维护手册（检测更新卡片改版）：[docs/MAINTENANCE-2.1.21.md](docs/MAINTENANCE-2.1.21.md)
 - 2.1.20 维护手册（检测更新）：[docs/MAINTENANCE-2.1.20.md](docs/MAINTENANCE-2.1.20.md)
 - 2.1.19 维护手册（应用选择器「本进程受限」提示标红）：[docs/MAINTENANCE-2.1.19.md](docs/MAINTENANCE-2.1.19.md)
@@ -211,6 +214,6 @@ python tools\build-swipe-dex.py `
 - 2.1.17 维护手册（自定义指令 app: 小窗适配、说明文字标红）：[docs/MAINTENANCE-2.1.17.md](docs/MAINTENANCE-2.1.17.md)
 - 2.1.16 维护手册（一页速查、打开应用/小窗、失效速查）：[docs/MAINTENANCE-2.1.16.md](docs/MAINTENANCE-2.1.16.md)
 - 2.1.8 基础维护手册（代码地图、升级适配流程、安全清单）：[docs/MAINTENANCE-2.1.8.md](docs/MAINTENANCE-2.1.8.md)
-- 2.1.21 变更记录：[docs/CHANGELOG-2.1.21.md](docs/CHANGELOG-2.1.21.md)；2.1.9–2.1.21 各版：[docs/](docs/)
-- 备份：上级目录 `backups/` 现有 2.1.8、2.1.16、2.1.17、2.1.18、2.1.19、2.1.20 与 2.1.21 七套（APK、干净源码包、CHANGELOG、MAINTENANCE）与 `SHA256SUMS.txt`。
+- 2.1.22 变更记录：[docs/CHANGELOG-2.1.22.md](docs/CHANGELOG-2.1.22.md)；2.1.9–2.1.22 各版：[docs/](docs/)
+- 备份：上级目录 `backups/` 现有 2.1.8、2.1.16、2.1.17、2.1.18、2.1.19、2.1.20、2.1.21 与 2.1.22 八套（APK、干净源码包、CHANGELOG、MAINTENANCE）与 `SHA256SUMS.txt`。
 - 一键重建：`tools\rebuild.ps1`（先 `build-dex.ps1` 再 `sign-release.ps1`）。

@@ -25,7 +25,10 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * "检测更新" block appended at the bottom of the settings screen.
@@ -37,11 +40,9 @@ import java.nio.charset.StandardCharsets;
  */
 public final class UpdateChecker {
     /** Keep in sync with app/build.gradle versionName. */
-    public static final String CURRENT_VERSION = "2.1.21";
+    public static final String CURRENT_VERSION = "2.1.22";
 
     private static final String REPO = "screaminrain/doubao-gesture-lsp";
-    public static final String RELEASES_API =
-            "https://api.github.com/repos/" + REPO + "/releases/latest";
     public static final String RELEASES_PAGE =
             "https://github.com/" + REPO + "/releases/latest";
     public static final String PROJECT_URL = "https://github.com/screaminrain/doubao-gesture-lsp";
@@ -167,8 +168,8 @@ public final class UpdateChecker {
                     message = "当前已是最新版本（v" + CURRENT_VERSION + "）";
                 }
             } catch (Throwable error) {
-                message = "检查更新失败：请检查网络（" + error.getClass().getSimpleName()
-                        + (error.getMessage() == null ? "" : "：" + error.getMessage()) + "）";
+                message = "检查更新失败：" + error.getClass().getSimpleName()
+                        + (error.getMessage() == null ? "" : "：" + error.getMessage());
             }
             final String finalMessage = message;
             final boolean finalHasUpdate = hasUpdate;
@@ -217,28 +218,71 @@ public final class UpdateChecker {
         }
     }
 
+    /**
+     * Reads the latest release from github.com's public "releases/latest" page.
+     *
+     * <p>Do NOT call api.github.com here: the unauthenticated REST API is
+     * limited to 60 requests per hour per IP and answers HTTP 403 once the
+     * shared quota is spent (2.1.20/2.1.21 used to hit exactly that).  The
+     * github.com page instead answers 302 -> /releases/tag/<tag> with no
+     * such quota.
+     */
     private static JSONObject fetchLatest() throws Exception {
         HttpURLConnection connection = null;
         try {
-            connection = (HttpURLConnection) new URL(RELEASES_API).openConnection();
+            connection = (HttpURLConnection) new URL(RELEASES_PAGE).openConnection();
             connection.setRequestMethod("GET");
             connection.setConnectTimeout(TIMEOUT_MS);
             connection.setReadTimeout(TIMEOUT_MS);
             connection.setInstanceFollowRedirects(true);
-            connection.setRequestProperty("Accept", "application/vnd.github+json");
-            connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
+            connection.setRequestProperty("Accept", "text/html,application/xhtml+xml");
             connection.setRequestProperty("User-Agent", "DoubaoGestureLSP/" + CURRENT_VERSION);
             int code = connection.getResponseCode();
+            String finalUrl = connection.getURL().toString();
             InputStream stream = code >= 200 && code < 300
                     ? connection.getInputStream() : connection.getErrorStream();
             String text = readAll(stream);
             if (code < 200 || code >= 300) {
                 throw new IOException("HTTP " + code);
             }
-            return new JSONObject(text);
+            String tag = extractTag(finalUrl);
+            if (tag == null || tag.isEmpty()) tag = extractTagFromHtml(text);
+            if (tag == null || tag.isEmpty()) throw new IOException("无法解析最新版本号");
+            JSONObject info = new JSONObject();
+            info.put("tag_name", tag);
+            info.put("body", "");
+            info.put("html_url", finalUrl.indexOf("/releases/tag/") >= 0 ? finalUrl : RELEASES_PAGE);
+            return info;
         } finally {
             if (connection != null) connection.disconnect();
         }
+    }
+
+    private static String extractTag(String url) {
+        if (url == null) return null;
+        int at = url.indexOf("/releases/tag/");
+        if (at < 0) return null;
+        String tag = url.substring(at + "/releases/tag/".length());
+        int cut = tag.length();
+        for (int i = 0; i < tag.length(); i++) {
+            char c = tag.charAt(i);
+            if (c == '?' || c == '#' || c == '/' || c == '&') { cut = i; break; }
+        }
+        try {
+            return URLDecoder.decode(tag.substring(0, cut), "UTF-8");
+        } catch (Throwable ignored) {
+            return tag.substring(0, cut);
+        }
+    }
+
+    private static String extractTagFromHtml(String html) {
+        if (html == null) return null;
+        try {
+            Matcher m = Pattern.compile("/releases/tag/([^\\s\"'<>?#&/]+)").matcher(html);
+            if (m.find()) return URLDecoder.decode(m.group(1), "UTF-8");
+        } catch (Throwable ignored) {
+        }
+        return null;
     }
 
     private static String readAll(InputStream stream) throws IOException {
