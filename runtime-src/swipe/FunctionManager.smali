@@ -1057,7 +1057,7 @@
     .locals 5
 
     .line 261
-    sget-object v0, Lcom/bytedance/android/doubaoime/ImeService;->O:Lcom/bytedance/android/input/keyboard/InputView;
+    sget-object v0, Lcom/bytedance/android/doubaoime/ImeService;->P:Lcom/bytedance/android/input/keyboard/InputView;
 
     .line 262
     if-eqz v0, :cond_0
@@ -1103,7 +1103,7 @@
     .locals 5
 
     .line 273
-    sget-object v0, Lcom/bytedance/android/doubaoime/ImeService;->O:Lcom/bytedance/android/input/keyboard/InputView;
+    sget-object v0, Lcom/bytedance/android/doubaoime/ImeService;->P:Lcom/bytedance/android/input/keyboard/InputView;
 
     .line 274
     if-eqz v0, :cond_0
@@ -3930,7 +3930,7 @@
     .locals 2
 
     .line 993
-    sget-object v0, Lcom/bytedance/android/doubaoime/ImeService;->O:Lcom/bytedance/android/input/keyboard/InputView;
+    sget-object v0, Lcom/bytedance/android/doubaoime/ImeService;->P:Lcom/bytedance/android/input/keyboard/InputView;
 
     .line 994
     const/4 v1, 0x0

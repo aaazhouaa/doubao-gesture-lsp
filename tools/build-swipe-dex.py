@@ -23,15 +23,13 @@ import tempfile
 
 
 REPLACEMENTS = {
-    # host fields/methods that were renamed or retyped in official 1.5.10
+    # host fields/methods that were renamed or retyped in official 1.5.11
     "Lcom/bytedance/android/doubaoime/ImeService;->F:Lcom/bytedance/android/input/keyboard/InputView;":
-        "Lcom/bytedance/android/doubaoime/ImeService;->O:Lcom/bytedance/android/input/keyboard/InputView;",
+        "Lcom/bytedance/android/doubaoime/ImeService;->P:Lcom/bytedance/android/input/keyboard/InputView;",
     "Lcom/bytedance/android/input/keyboard/InputView;->c:Lcom/bytedance/android/input/keyboard/areacontrol/InputViewRoot;":
         "Lcom/bytedance/android/input/keyboard/InputView;->d:Lcom/bytedance/android/input/keyboard/areacontrol/InputViewRoot;",
     "Lcom/bytedance/android/input/keyboard/areacontrol/InputViewRoot;->r:Z":
         "Lcom/bytedance/android/input/keyboard/areacontrol/InputViewRoot;->s:Z",
-    "Lcom/bytedance/android/input/basic/IAppGlobals$a;->y()Z":
-        "Lcom/bytedance/android/input/basic/IAppGlobals$a;->z()Z",
 }
 
 HOOK_OLD = """.method private static native doHook(Ljava/lang/Object;Lswipe/LSHook;Ljava/lang/reflect/Method;)Ljava/lang/Object;

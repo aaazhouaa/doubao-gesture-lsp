@@ -664,16 +664,41 @@ public final class RuntimeBootstrap {
         final Class<?> listenerClass = Class.forName(
                 "com.bytedance.android.input.keyboard.ClipboardHistory.e0", true, targetLoader);
         final Method onClick = listenerClass.getDeclaredMethod("onClick", View.class);
-        // jadx displays this synthetic field as f8429a; the real dex field is "a".
-        final Field switchCase = listenerClass.getDeclaredField("a");
-        switchCase.setAccessible(true);
+        // 1.5.10: synthetic switch-case field "a":I. 1.5.11 dropped the switch
+        // (e0 handles only the clipboard branch), so the field is optional.
+        Field caseField = null;
+        try {
+            Field candidate = listenerClass.getDeclaredField("a");
+            candidate.setAccessible(true);
+            if (candidate.getType() == int.class) caseField = candidate;
+        } catch (Throwable ignored) {
+        }
+        final Field switchCase = caseField;
+        final boolean hasSwitchCase = switchCase != null;
         final Class<?> rootClass = Class.forName(
                 "com.bytedance.android.input.keyboard.areacontrol.InputViewRoot", true, targetLoader);
-        final Class<?> callbackInterface = Class.forName("jv0.a", true, targetLoader);
+        Class<?> callbackCandidate = null;
+        try {
+            callbackCandidate = Class.forName("iv0.a", true, targetLoader); // 1.5.11
+        } catch (Throwable ignored) {
+        }
+        if (callbackCandidate == null) {
+            callbackCandidate = Class.forName("jv0.a", true, targetLoader); // 1.5.10
+        }
+        final Class<?> callbackInterface = callbackCandidate;
         final Method hideContainer = rootClass.getMethod("N0", boolean.class, int.class,
                 boolean.class, callbackInterface);
-        final Class<?> hideCallbackClass = Class.forName(
-                "com.bytedance.android.input.keyboard.areacontrol.u2", true, targetLoader);
+        Class<?> hideCallbackCandidate = null;
+        try {
+            hideCallbackCandidate = Class.forName(
+                    "com.bytedance.android.input.keyboard.areacontrol.v2", true, targetLoader); // 1.5.11
+        } catch (Throwable ignored) {
+        }
+        if (hideCallbackCandidate == null) {
+            hideCallbackCandidate = Class.forName(
+                    "com.bytedance.android.input.keyboard.areacontrol.u2", true, targetLoader); // 1.5.10
+        }
+        final Class<?> hideCallbackClass = hideCallbackCandidate;
         final Constructor<?> hideCallbackCtor = hideCallbackClass.getConstructor(rootClass, boolean.class);
 
         XposedBridge.hookMethod(onClick, new XC_MethodHook() {
@@ -682,7 +707,7 @@ public final class RuntimeBootstrap {
                 try {
                     if (!"true".equals(Bridge.getConfig("clipboard_auto_close"))) return;
                     if (!listenerClass.isInstance(param.thisObject)) return;
-                    if (switchCase.getInt(param.thisObject) != 0) return;
+                    if (hasSwitchCase && switchCase.getInt(param.thisObject) != 0) return;
                     if (param.args == null || param.args.length == 0 || !(param.args[0] instanceof View)) return;
                     View root = findInputViewRoot((View) param.args[0], rootClass);
                     if (root == null) return;

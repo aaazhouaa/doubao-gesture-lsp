@@ -41,7 +41,7 @@ public final class SettingsActivity extends Activity {
 
         TextView title = text("豆包下滑手势", 27, Color.rgb(24, 27, 33), true);
         column.addView(title);
-        TextView subtitle = text("独立 LSPosed 模块 · 2.1.24 · 目标官方豆包输入法 1.5.10", 14,
+        TextView subtitle = text("独立 LSPosed 模块 · 2.1.25 · 目标官方豆包输入法 1.5.11", 14,
                 Color.rgb(104, 112, 125), false);
         LinearLayout.LayoutParams subtitleLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -99,7 +99,7 @@ public final class SettingsActivity extends Activity {
         stepsLp.topMargin = dp(18);
         column.addView(stepsCard, stepsLp);
         stepsCard.addView(text("使用前确认", 16, Color.rgb(36, 63, 145), true));
-        TextView steps = text("1. 安装官方豆包输入法 1.5.10（不要安装旧的修改版）。\n"
+        TextView steps = text("1. 安装官方豆包输入法 1.5.11（不要安装旧的修改版）。\n"
                 + "2. 在 LSPosed 中启用“豆包下滑手势”，作用域勾选豆包输入法。\n"
                 + "3. 强行停止豆包输入法后重新打开，切换一次输入法或重开键盘。\n"
                 + "4. 点击上方按钮；也可在输入法的“关于输入法”里点“下滑手势”。", 14,
@@ -144,7 +144,7 @@ public final class SettingsActivity extends Activity {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(intent);
         } catch (Throwable error) {
-            Toast.makeText(this, "无法打开豆包输入法设置，请确认已安装官方 1.5.10 并启用模块。", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "无法打开豆包输入法设置，请确认已安装官方 1.5.11 并启用模块。", Toast.LENGTH_LONG).show();
         }
     }
 }

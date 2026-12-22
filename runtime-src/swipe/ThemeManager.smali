@@ -3466,7 +3466,7 @@
     .line 739
     sget-object v0, Lcom/bytedance/android/input/basic/IAppGlobals;->a:Lcom/bytedance/android/input/basic/IAppGlobals$a;
 
-    invoke-virtual {v0}, Lcom/bytedance/android/input/basic/IAppGlobals$a;->z()Z
+    invoke-virtual {v0}, Lcom/bytedance/android/input/basic/IAppGlobals$a;->y()Z
 
     move-result v0
 
@@ -6159,7 +6159,7 @@
     .locals 2
 
     .line 1511
-    sget-object v0, Lcom/bytedance/android/doubaoime/ImeService;->O:Lcom/bytedance/android/input/keyboard/InputView;
+    sget-object v0, Lcom/bytedance/android/doubaoime/ImeService;->P:Lcom/bytedance/android/input/keyboard/InputView;
 
     .line 1512
     if-nez v0, :cond_0

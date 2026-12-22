@@ -24,7 +24,7 @@
             android:value="true" />
         <meta-data
             android:name="xposeddescription"
-            android:value="为官方豆包输入法 1.5.10 恢复完整下滑手势、标签、侧栏与外观定制" />
+            android:value="为官方豆包输入法 1.5.11 恢复完整下滑手势、标签、侧栏与外观定制" />
         <meta-data
             android:name="xposedminversion"
             android:value="82" />

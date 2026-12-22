@@ -89,7 +89,7 @@ def check_java(root: Path) -> None:
         checks = [
             ("InputViewRoot.e0()Z", r"^\.method public final e0\(\)Z\s*$"),
             ("InputViewRoot.G()String", r"^\.method public static G\(\)Ljava/lang/String;\s*$"),
-            ("InputViewRoot.N0(ZIZLjv0/a;)V", r"^\.method public final N0\(ZIZLjv0/a;\)V\s*$"),
+            ("InputViewRoot.N0(ZIZLiv0/a;)V", r"^\.method public final N0\(ZIZLiv0/a;\)V\s*$"),
         ]
         for label, pat in checks:
             if re.search(pat, text, re.M):
@@ -104,7 +104,7 @@ def check_java(root: Path) -> None:
         text = clip.read_text(encoding="utf-8", errors="ignore")
         checks = [
             ("ClipboardHistory.e0.onClick", r"^\.method public final onClick\(Landroid/view/View;\)V\s*$"),
-            ("ClipboardHistory.e0 synthetic case field a", r"^\.field public final synthetic a:I\s*$"),
+            ("ClipboardHistory.e0 field a item adapter", r"^\.field public final synthetic a:Lcom/bytedance/android/input/keyboard/ClipboardHistory/ClipboardHistoryItemAdapter;\s*$"),
         ]
         for label, pat in checks:
             if re.search(pat, text, re.M):
@@ -112,10 +112,14 @@ def check_java(root: Path) -> None:
             else:
                 fail("MISSING", label, "field/method changed")
 
-    check_member(root, "input/keyboard/areacontrol/u2.smali", "InputViewRoot hide callback u2",
+    check_member(root, "input/keyboard/areacontrol/v2.smali", "InputViewRoot hide callback v2",
                  r"^\.method public constructor <init>\(Lcom/bytedance/android/input/keyboard/areacontrol/InputViewRoot;Z\)V\s*$")
     check_member(root, "input/keyboard/ClipboardHistory/e0.smali", "ClipboardHistory.e0 class",
                  r"^\.class public final synthetic Lcom/bytedance/android/input/keyboard/ClipboardHistory/e0;")
+    check_member(root, "doubaoime/ImeService.smali", "ImeService.P InputView field",
+                 r"^\.field public static P:Lcom/bytedance/android/input/keyboard/InputView;\s*=\s*null")
+    check_member(root, "basic/IAppGlobals$a.smali", "IAppGlobals$a.y()Z",
+                 r"^\.method public final y\(\)Z\s*$")
 
 
 def check_manifest(root: Path) -> None:
