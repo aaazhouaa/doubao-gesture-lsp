@@ -2738,6 +2738,16 @@
 .end method
 
 .method public static executeCustomCommand(Ljava/lang/String;)V
+    .locals 1
+
+    const/4 v0, -1
+
+    invoke-static {p0, v0}, Lswipe/FunctionManager;->executeCustomCommand(Ljava/lang/String;I)V
+
+    return-void
+.end method
+
+.method public static executeCustomCommand(Ljava/lang/String;I)V
     .locals 4
 
     .line 656
@@ -2781,7 +2791,7 @@
     if-lez v3, :cond_1
 
     .line 662
-    invoke-static {v2}, Lswipe/FunctionManager;->executeSingleCustomCommand(Ljava/lang/String;)V
+    invoke-static {v2, p1}, Lswipe/FunctionManager;->executeSingleCustomCommand(Ljava/lang/String;I)V
 
     .line 659
     :cond_1
@@ -2799,7 +2809,7 @@
     return-void
 .end method
 
-.method private static executeSingleCustomCommand(Ljava/lang/String;)V
+.method private static executeSingleCustomCommand(Ljava/lang/String;I)V
     .locals 11
 
     .line 669
@@ -3033,39 +3043,24 @@
 
     .line 716
     :cond_a
-    invoke-virtual {v1}, Landroid/content/Context;->getPackageManager()Landroid/content/pm/PackageManager;
+    invoke-static {p1}, Lwork/doubao/gesture/runtime/AppLaunchSettings;->actKey(I)Ljava/lang/String;
 
-    move-result-object v0
+    move-result-object v2
 
-    invoke-virtual {v0, p0}, Landroid/content/pm/PackageManager;->getLaunchIntentForPackage(Ljava/lang/String;)Landroid/content/Intent;
+    invoke-static {v2}, Lswipe/SwipeManager;->getConfigValue(Ljava/lang/String;)Ljava/lang/String;
 
-    move-result-object p0
+    move-result-object v2
 
-    .line 717
-    if-nez p0, :cond_b
+    invoke-static {p1}, Lwork/doubao/gesture/runtime/AppLaunchSettings;->modeKey(I)Ljava/lang/String;
 
-    .line 718
-    return-void
+    move-result-object v3
 
-    .line 720
-    :cond_b
-    invoke-virtual {p0, v3}, Landroid/content/Intent;->addFlags(I)Landroid/content/Intent;
+    invoke-static {v3}, Lswipe/SwipeManager;->getConfigValue(Ljava/lang/String;)Ljava/lang/String;
 
-    .line 722
-    :try_start_1
-    invoke-virtual {v1, p0}, Landroid/content/Context;->startActivity(Landroid/content/Intent;)V
-    :try_end_1
-    .catchall {:try_start_1 .. :try_end_1} :catchall_1
+    move-result-object v3
 
-    .line 724
-    goto :goto_2
+    invoke-static {v1, p0, v2, v3}, Lwork/doubao/gesture/runtime/AppLauncher;->launch(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
 
-    .line 723
-    :catchall_1
-    move-exception p0
-
-    .line 725
-    :goto_2
     return-void
 
     .line 727
@@ -3726,32 +3721,16 @@
 
     .line 846
     :cond_2c
-    :try_start_6
-    invoke-static {p0, v8}, Landroid/content/Intent;->parseUri(Ljava/lang/String;I)Landroid/content/Intent;
+    invoke-static {p1}, Lwork/doubao/gesture/runtime/AppLaunchSettings;->modeKey(I)Ljava/lang/String;
 
-    move-result-object p0
+    move-result-object v2
 
-    .line 847
-    if-eqz p0, :cond_2d
+    invoke-static {v2}, Lswipe/SwipeManager;->getConfigValue(Ljava/lang/String;)Ljava/lang/String;
 
-    .line 848
-    invoke-virtual {p0, v3}, Landroid/content/Intent;->addFlags(I)Landroid/content/Intent;
+    move-result-object v2
 
-    .line 849
-    invoke-virtual {v1, p0}, Landroid/content/Context;->startActivity(Landroid/content/Intent;)V
-    :try_end_6
-    .catchall {:try_start_6 .. :try_end_6} :catchall_6
+    invoke-static {v1, p0, v2}, Lwork/doubao/gesture/runtime/AppLauncher;->launchUri(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)V
 
-    .line 852
-    :cond_2d
-    goto :goto_12
-
-    .line 851
-    :catchall_6
-    move-exception p0
-
-    .line 853
-    :goto_12
     return-void
 
     .line 780

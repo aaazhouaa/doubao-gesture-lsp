@@ -1,8 +1,8 @@
-# 豆包下滑手势 · 独立 LSPosed 模块 2.1.16
+# 豆包下滑手势 · 独立 LSPosed 模块 2.1.21
 
 面向**官方豆包输入法 `1.5.10`（versionCode `100510012`，`com.bytedance.android.doubaoime`）**的独立 LSPosed 模块，包名 `work.doubao.gesture`。模块不修改官方 APK，不依赖修改版输入法的 `libdbi.so` / `liblsplant.so`。
 
-当前版本 `2.1.16`（`versionCode 20026`）：支持 9 键（T9）与 26 键的上滑/下滑配置；新增下滑动作 **「打开应用」**（可选小窗启动）；设置页已删除“自定义按键音效”开关、4 个按键音编辑行及运行时播放 Hook。
+当前版本 `2.1.21`（`versionCode 20031`）：支持 9 键（T9）与 26 键的上滑/下滑配置；下滑动作 **「打开应用」** 可选小窗启动；**「自定义下滑指令」的 `app:<包名>` 与裸 URI（如 `aitoolbar://scan`）也使用同键的小窗口模式**（2.1.17/2.1.18）；小窗能力/悬浮窗说明文字为红色；「选择应用」的「本进程受限」提示文字为红色；设置页底部「检测更新」卡片（「检查更新」+「GitHub」双按钮）。
 
 ## 交付物
 
@@ -14,6 +14,13 @@
 | [tools/build-swipe-dex.py](tools/build-swipe-dex.py) | 从供体 1.5.6 原始 smali 重建 `swipe.dex`（自动应用九键恢复、音效删除、宿主适配、打开应用补丁） |
 | [tools/check-target-anchors.py](tools/check-target-anchors.py) | 输入法升级后的 24 项 Java/Manifest/资源/native 静态锚点体检 |
 | [tools/sign-release.ps1](tools/sign-release.ps1) | 单测、release 构建、zipalign、签名、验签脚本 |
+| [tools/build-dex.ps1](tools/build-dex.ps1) | runtime-src → `app/src/main/resources/swipe.dex` 一键重汇编（自动建 smali-runner） |
+| [tools/rebuild.ps1](tools/rebuild.ps1) | 一键：build-dex + sign-release |
+| [docs/CHANGELOG-2.1.21.md](docs/CHANGELOG-2.1.21.md) | 2.1.21：检测更新卡片文案与双按钮改版 |
+| [docs/CHANGELOG-2.1.20.md](docs/CHANGELOG-2.1.20.md) | 2.1.20：设置页底部「检测更新」（GitHub Releases，无需自建服务器） |
+| [docs/CHANGELOG-2.1.19.md](docs/CHANGELOG-2.1.19.md) | 2.1.19：应用选择器「本进程受限」提示文字标红 |
+| [docs/CHANGELOG-2.1.18.md](docs/CHANGELOG-2.1.18.md) | 2.1.18：裸 URI 自定义指令（aitoolbar://scan 等）适配小窗模式 |
+| [docs/CHANGELOG-2.1.17.md](docs/CHANGELOG-2.1.17.md) | 2.1.17：自定义下滑指令 app: 适配小窗模式 + 小窗说明文字标红 |
 | [docs/CHANGELOG-2.1.16.md](docs/CHANGELOG-2.1.16.md) | 2.1.16：改由模块进程启动应用（含 WeType_Unique 实现分析） |
 | [docs/CHANGELOG-2.1.15.md](docs/CHANGELOG-2.1.15.md) | 2.1.15：修复“列表里的应用启动失败” |
 | [docs/CHANGELOG-2.1.13.md](docs/CHANGELOG-2.1.13.md) | 2.1.13：修复模块包 stopped 状态导致应用列表通道全失效 |
@@ -21,12 +28,17 @@
 | [docs/CHANGELOG-2.1.11.md](docs/CHANGELOG-2.1.11.md) | 2.1.11：小窗选项精简 + root 通道应用列表 |
 | [docs/CHANGELOG-2.1.10.md](docs/CHANGELOG-2.1.10.md) | 2.1.10：修复小窗不生效、应用列表不全、重复按钮 |
 | [docs/CHANGELOG-2.1.9.md](docs/CHANGELOG-2.1.9.md) | 2.1.9：新增下滑「打开应用」动作与小窗启动 |
-| [docs/MAINTENANCE-2.1.8.md](docs/MAINTENANCE-2.1.8.md) | 维护手册：代码地图、下次升级适配流程、安全清单、失效速查 |
+| [docs/MAINTENANCE-2.1.21.md](docs/MAINTENANCE-2.1.21.md) | 2.1.21 维护手册：检测更新卡片改版 |
+| [docs/MAINTENANCE-2.1.20.md](docs/MAINTENANCE-2.1.20.md) | 2.1.20 维护手册：检测更新（GitHub Releases） |
+| [docs/MAINTENANCE-2.1.19.md](docs/MAINTENANCE-2.1.19.md) | 2.1.19 维护手册：应用选择器受限提示标红 |
+| [docs/MAINTENANCE-2.1.18.md](docs/MAINTENANCE-2.1.18.md) | 2.1.18 维护手册：裸 URI 小窗适配 |
+| [docs/MAINTENANCE-2.1.16.md](docs/MAINTENANCE-2.1.16.md) | 2.1.16 维护手册：一页速查（下次更新构建）、打开应用/小窗改动、失效速查 |
+| [docs/MAINTENANCE-2.1.8.md](docs/MAINTENANCE-2.1.8.md) | 2.1.8 基础维护手册：代码地图、下次升级适配流程、安全清单、失效速查 |
 
-校验值（2.1.16）：
+校验值（2.1.21）：
 
 ```text
-APK SHA-256        AAE1D7B0BCD1AC87273D9A95202B82A4DD989ED1DBC61F54B3477BA834246587
+APK SHA-256        0AD19379464D697B967ED5492D7AA6F99F70E9E0514BAC3DCFF8689E734F75D7
 签名证书 SHA-256    53e7b4c9a76b4fa767c8d1596aadab54b3d5d276ecf2e14596b98d105c25a7e8
 ```
 
@@ -47,6 +59,10 @@ APK SHA-256        AAE1D7B0BCD1AC87273D9A95202B82A4DD989ED1DBC61F54B3477BA834246
 动作表共 22 项：`none / copy / copyall / cut / cutall / paste / pasteall / movecursor / moveselect / selectbefore / selectafter / selectall / parastart / paraend / undo / redo / clipboard / commonphrase / imepicker / togglebar / openswipe / openapp`（`openswipe` 重定向到模块设置，`openapp` 启动该键配置的应用）。
 
 自定义指令支持 `;;` 多指令，以及 `app:`、`key:`、`text:`、`hide`、`sh:`、`sh:su:`、`ai:`、裸 URI、`%s` 替换。
+
+2.1.17 起：自定义指令 `app:<包名>` 与 `openapp` 共用同一套 `AppLauncher` 启动链，并读取同键的 `swipe_open_app_mode_<键码>` / `swipe_open_app_act_<键码>`（`handleSwipe` 传键码 → `executeCustomCommand(String,int)`）；未设置模式时按全屏处理。
+
+2.1.18 起：裸 URI 自定义指令（如 `aitoolbar://scan`）也读取同键 `swipe_open_app_mode_<键码>`，经 `AppLauncher.launchUri(context, uri, modeSpec)` 走模块进程 `LaunchReceiver` / root shell / `ActivityOptions` 小窗链。
 
 ### 打开应用与小窗（2.1.9+）
 
@@ -188,6 +204,13 @@ python tools\build-swipe-dex.py `
 
 ## 维护入口
 
-- 下次升级/维护流程、代码地图、失效速查、源码包安全清单：[docs/MAINTENANCE-2.1.8.md](docs/MAINTENANCE-2.1.8.md)
-- 2.1.8 变更记录：[docs/CHANGELOG-2.1.8.md](docs/CHANGELOG-2.1.8.md)
-- 备份：上级目录 `backups/` 仅保留 2.1.8 APK、干净源码包、`CHANGELOG-2.1.8.md` 与 `SHA256SUMS.txt`。
+- 2.1.21 维护手册（检测更新卡片改版）：[docs/MAINTENANCE-2.1.21.md](docs/MAINTENANCE-2.1.21.md)
+- 2.1.20 维护手册（检测更新）：[docs/MAINTENANCE-2.1.20.md](docs/MAINTENANCE-2.1.20.md)
+- 2.1.19 维护手册（应用选择器「本进程受限」提示标红）：[docs/MAINTENANCE-2.1.19.md](docs/MAINTENANCE-2.1.19.md)
+- 2.1.18 维护手册（裸 URI 自定义指令小窗适配）：[docs/MAINTENANCE-2.1.18.md](docs/MAINTENANCE-2.1.18.md)
+- 2.1.17 维护手册（自定义指令 app: 小窗适配、说明文字标红）：[docs/MAINTENANCE-2.1.17.md](docs/MAINTENANCE-2.1.17.md)
+- 2.1.16 维护手册（一页速查、打开应用/小窗、失效速查）：[docs/MAINTENANCE-2.1.16.md](docs/MAINTENANCE-2.1.16.md)
+- 2.1.8 基础维护手册（代码地图、升级适配流程、安全清单）：[docs/MAINTENANCE-2.1.8.md](docs/MAINTENANCE-2.1.8.md)
+- 2.1.21 变更记录：[docs/CHANGELOG-2.1.21.md](docs/CHANGELOG-2.1.21.md)；2.1.9–2.1.21 各版：[docs/](docs/)
+- 备份：上级目录 `backups/` 现有 2.1.8、2.1.16、2.1.17、2.1.18、2.1.19、2.1.20 与 2.1.21 七套（APK、干净源码包、CHANGELOG、MAINTENANCE）与 `SHA256SUMS.txt`。
+- 一键重建：`tools\rebuild.ps1`（先 `build-dex.ps1` 再 `sign-release.ps1`）。

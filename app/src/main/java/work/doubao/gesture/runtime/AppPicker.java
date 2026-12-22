@@ -545,10 +545,12 @@ public final class AppPicker {
                         if (finalItems.isEmpty()) {
                             status.setText("未找到可启动的应用");
                         } else if (finalSource.startsWith("本进程")) {
+                            status.setTextColor(Color.RED);
                             status.setText("共 " + finalItems.size() + " 个应用（本进程受限，列表不全）。"
                                     + "请先点一次桌面上的「豆包下滑手势」图标，再重新打开本对话框；"
                                     + "或给「豆包输入法」授予 root。");
                         } else {
+                            status.setTextColor(Color.rgb(108, 116, 128));
                             status.setText("共 " + finalItems.size() + " 个应用（来源：" + finalSource + "）");
                         }
                     } catch (Throwable error) {

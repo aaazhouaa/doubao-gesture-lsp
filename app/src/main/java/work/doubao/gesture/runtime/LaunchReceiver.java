@@ -27,6 +27,7 @@ public class LaunchReceiver extends BroadcastReceiver {
     public static final String EXTRA_PKG = "pkg";
     public static final String EXTRA_ACTIVITY = "activity";
     public static final String EXTRA_MODE = "mode";
+    public static final String EXTRA_URI = "uri";
 
     public static final int RESULT_OK = 1;
     public static final int RESULT_FAILED = 0;
@@ -43,10 +44,11 @@ public class LaunchReceiver extends BroadcastReceiver {
         final String pkg = intent.getStringExtra(EXTRA_PKG);
         final String activity = intent.getStringExtra(EXTRA_ACTIVITY);
         final int mode = intent.getIntExtra(EXTRA_MODE, 0);
+        final String uri = intent.getStringExtra(EXTRA_URI);
         new Thread(() -> {
             int result;
             try {
-                result = start(app, pkg, activity, mode);
+                result = start(app, pkg, activity, mode, uri);
             } catch (Throwable error) {
                 Bridge.logError("module launch", error);
                 result = RESULT_FAILED;
@@ -56,7 +58,41 @@ public class LaunchReceiver extends BroadcastReceiver {
         }, "doubao-module-launch").start();
     }
 
-    private static int start(Context context, String pkg, String activity, int mode) {
+    private static int start(Context context, String pkg, String activity, int mode, String uri) {
+        if (uri != null && !uri.isEmpty()) {
+            Intent uriIntent = null;
+            try {
+                uriIntent = Intent.parseUri(uri, 0);
+            } catch (Throwable error) {
+                Bridge.logError("module uri parse", error);
+            }
+            if (uriIntent == null) {
+                Bridge.log("module uri launch: no intent for " + uri);
+                return RESULT_FAILED;
+            }
+            uriIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (mode > 0) {
+                Bundle options = AppLauncher.buildFreeformOptions(context, mode);
+                if (options != null) {
+                    try {
+                        context.startActivity(uriIntent, options);
+                        Bridge.log("module freeform uri launch " + uri + " mode=" + mode);
+                        return RESULT_OK;
+                    } catch (Throwable error) {
+                        Bridge.logError("module freeform uri launch failed", error);
+                    }
+                }
+            }
+            try {
+                context.startActivity(uriIntent);
+                Bridge.log("module uri launch " + uri);
+                return RESULT_OK;
+            } catch (Throwable error) {
+                LAST_ERROR.incrementAndGet();
+                Bridge.logError("module uri launch failed " + uri, error);
+                return RESULT_FAILED;
+            }
+        }
         if (pkg == null || pkg.isEmpty() || "none".equals(pkg)) {
             return RESULT_FAILED;
         }

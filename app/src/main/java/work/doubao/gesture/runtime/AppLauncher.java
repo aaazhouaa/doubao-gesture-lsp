@@ -217,6 +217,80 @@ public final class AppLauncher {
     }
 
     /**
+     * Launches a bare-URI custom command (for example {@code aitoolbar://scan}),
+     * optionally in a small window.
+     *
+     * <p>Bare URI commands used to call {@code Context.startActivity(Intent)}
+     * directly, so the per-key small-window mode never applied.  This mirrors
+     * {@link #launch(Context, String, String, String)}: module process first,
+     * then in-process fallbacks.
+     */
+    public static void launchUri(Context context, String uri, String modeSpec) {
+        if (context == null || uri == null || uri.isEmpty()) {
+            return;
+        }
+        new Thread(() -> {
+            int mode = resolveMode(modeSpec);
+            if (launchUriViaModule(context, uri, mode)) {
+                return;
+            }
+            launchUriInternal(context, uri, modeSpec);
+        }, "doubao-uri-launch").start();
+    }
+
+    /** Asks the module process to start a URI (ordered broadcast). */
+    private static boolean launchUriViaModule(Context context, String uri, int mode) {
+        try {
+            Intent intent = new Intent(LaunchReceiver.ACTION_LAUNCH);
+            intent.setComponent(new ComponentName("work.doubao.gesture",
+                    "work.doubao.gesture.runtime.LaunchReceiver"));
+            intent.addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES);
+            intent.putExtra(LaunchReceiver.EXTRA_URI, uri);
+            intent.putExtra(LaunchReceiver.EXTRA_MODE, mode);
+            final CountDownLatch latch = new CountDownLatch(1);
+            final AtomicInteger result = new AtomicInteger(LaunchReceiver.RESULT_FAILED);
+            context.sendOrderedBroadcast(intent, null, new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context ctx, Intent received) {
+                    result.set(getResultCode());
+                    latch.countDown();
+                }
+            }, null, 0, null, null);
+            if (!latch.await(4, TimeUnit.SECONDS)) {
+                Bridge.log("module uri launch: timeout");
+                return false;
+            }
+            return result.get() == LaunchReceiver.RESULT_OK;
+        } catch (Throwable error) {
+            Bridge.logError("module uri launch broadcast", error);
+            return false;
+        }
+    }
+
+    private static void launchUriInternal(Context context, String uri, String modeSpec) {
+        int mode = resolveMode(modeSpec);
+        Intent intent = null;
+        try {
+            intent = Intent.parseUri(uri, 0);
+        } catch (Throwable error) {
+            Bridge.logError("parse uri " + uri, error);
+        }
+        if (intent == null) {
+            Bridge.log("uri launch failed for " + uri);
+            return;
+        }
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        if (hasRoot() && startViaShellUri(uri, mode)) {
+            return;
+        }
+        if (startWithMode(context, intent, mode)) {
+            return;
+        }
+        Bridge.log("uri launch failed for " + uri);
+        toast(context, "无法打开链接：" + uri);
+    }
+
+    /**
      * Asks the module process to start the app (ordered broadcast, result code
      * tells whether it worked).
      */
@@ -376,6 +450,38 @@ public final class AppLauncher {
             }
         }
         Bridge.log("shell freeform launch failed for " + flat);
+        return false;
+    }
+
+    private static boolean startViaShellUri(String uri, int mode) {
+        String quoted = "'" + uri.replace("'", "'\\''") + "'";
+        String[] commands;
+        if (mode > MODE_FULLSCREEN) {
+            commands = new String[]{
+                    "am start --windowingMode " + mode
+                            + " -a android.intent.action.VIEW -d " + quoted,
+                    "cmd activity start-activity --windowingMode " + mode
+                            + " -a android.intent.action.VIEW -d " + quoted,
+            };
+        } else {
+            commands = new String[]{
+                    "am start -a android.intent.action.VIEW -d " + quoted,
+            };
+        }
+        for (String command : commands) {
+            String output = runSu(command, 4);
+            if (output == null) {
+                continue;
+            }
+            Bridge.log("shell: " + command + " => " + output.replace('\n', ' '));
+            if (output.contains("Starting: Intent") || output.contains("Starting activity")) {
+                return true;
+            }
+            if (output.contains("Unknown option") || output.contains("Error")) {
+                continue;
+            }
+        }
+        Bridge.log("shell uri launch failed for " + uri);
         return false;
     }
 

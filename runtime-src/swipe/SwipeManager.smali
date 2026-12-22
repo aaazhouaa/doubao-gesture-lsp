@@ -2263,7 +2263,7 @@
 
     .line 352
     :cond_9
-    invoke-static {p1}, Lswipe/FunctionManager;->executeCustomCommand(Ljava/lang/String;)V
+    invoke-static {p1, v2}, Lswipe/FunctionManager;->executeCustomCommand(Ljava/lang/String;I)V
 
     .line 353
     invoke-static {}, Lswipe/SwipeManager;->keyboardJniStopInputAndCommitPinyin()V

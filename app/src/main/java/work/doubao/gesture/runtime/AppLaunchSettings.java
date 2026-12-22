@@ -105,7 +105,8 @@ public final class AppLaunchSettings {
             parent.addView(label(context, "打开应用", 14, Color.rgb(32, 36, 43)));
 
             TextView hint = label(context,
-                    "下滑该按键时启动所选应用，可选择以小窗方式打开。",
+                    "下滑该按键时启动所选应用，可选择以小窗方式打开。"
+                            + "「自定义下滑指令」里的 app:<包名> 命令也使用这里的小窗模式。",
                     12, Color.rgb(108, 116, 128));
             LinearLayout.LayoutParams hintLp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -205,7 +206,7 @@ public final class AppLaunchSettings {
             });
 
             final TextView capability = label(context, "正在检测小窗能力…",
-                    12, Color.rgb(108, 116, 128));
+                    12, Color.RED);
             LinearLayout.LayoutParams capabilityLp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             capabilityLp.topMargin = dp(context, 6);
@@ -224,7 +225,7 @@ public final class AppLaunchSettings {
             TextView overlayHint = label(context,
                     "若部分应用打不开，请给「豆包下滑手势」授予悬浮窗权限："
                             + "模块进程需要它才能在后台启动输入法看不见的应用。",
-                    12, Color.rgb(108, 116, 128));
+                    12, Color.RED);
             LinearLayout.LayoutParams overlayHintLp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             overlayHintLp.topMargin = dp(context, 6);

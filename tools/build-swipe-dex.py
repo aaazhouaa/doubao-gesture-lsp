@@ -506,6 +506,235 @@ def apply_app_launch_patches(name: str, text: str) -> str:
 
 
 
+# ---------------------------------------------------------------------------
+# 2.1.17: "app:" custom commands share the same small-window launcher.
+# SwipeManager passes the key code; FunctionManager's app: branch reads the
+# per-key swipe_open_app_act_/swipe_open_app_mode_ values and calls AppLauncher.
+# ---------------------------------------------------------------------------
+
+CUSTOM_COMMAND_WINDOW_PATCHES: dict[str, list[tuple[str, str]]] = {
+    "SwipeManager.smali": [
+        (
+            "    .line 352\n"
+            "    :cond_9\n"
+            "    invoke-static {p1}, Lswipe/FunctionManager;->executeCustomCommand(Ljava/lang/String;)V\n",
+            "    .line 352\n"
+            "    :cond_9\n"
+            "    invoke-static {p1, v2}, Lswipe/FunctionManager;->executeCustomCommand(Ljava/lang/String;I)V\n",
+        ),
+    ],
+    "FunctionManager.smali": [
+        (
+            ".method public static executeCustomCommand(Ljava/lang/String;)V\n"
+            "    .locals 4\n"
+            "\n"
+            "    .line 656\n",
+            ".method public static executeCustomCommand(Ljava/lang/String;)V\n"
+            "    .locals 1\n"
+            "\n"
+            "    const/4 v0, -1\n"
+            "\n"
+            "    invoke-static {p0, v0}, Lswipe/FunctionManager;->executeCustomCommand(Ljava/lang/String;I)V\n"
+            "\n"
+            "    return-void\n"
+            ".end method\n"
+            "\n"
+            ".method public static executeCustomCommand(Ljava/lang/String;I)V\n"
+            "    .locals 4\n"
+            "\n"
+            "    .line 656\n",
+        ),
+        (
+            "    .line 662\n"
+            "    invoke-static {v2}, Lswipe/FunctionManager;->executeSingleCustomCommand(Ljava/lang/String;)V\n",
+            "    .line 662\n"
+            "    invoke-static {v2, p1}, Lswipe/FunctionManager;->executeSingleCustomCommand(Ljava/lang/String;I)V\n",
+        ),
+        (
+            ".method private static executeSingleCustomCommand(Ljava/lang/String;)V\n",
+            ".method private static executeSingleCustomCommand(Ljava/lang/String;I)V\n",
+        ),
+        (
+            r"""    const/high16 v3, 0x10000000
+
+    const/4 v9, 0x4
+
+    if-eqz v2, :cond_c
+
+    .line 712
+    invoke-virtual {p0, v9}, Ljava/lang/String;->substring(I)Ljava/lang/String;
+
+    move-result-object p0
+
+    .line 713
+    if-nez p0, :cond_a
+
+    .line 714
+    return-void
+
+    .line 716
+    :cond_a
+    invoke-virtual {v1}, Landroid/content/Context;->getPackageManager()Landroid/content/pm/PackageManager;
+
+    move-result-object v0
+
+    invoke-virtual {v0, p0}, Landroid/content/pm/PackageManager;->getLaunchIntentForPackage(Ljava/lang/String;)Landroid/content/Intent;
+
+    move-result-object p0
+
+    .line 717
+    if-nez p0, :cond_b
+
+    .line 718
+    return-void
+
+    .line 720
+    :cond_b
+    invoke-virtual {p0, v3}, Landroid/content/Intent;->addFlags(I)Landroid/content/Intent;
+
+    .line 722
+    :try_start_1
+    invoke-virtual {v1, p0}, Landroid/content/Context;->startActivity(Landroid/content/Intent;)V
+    :try_end_1
+    .catchall {:try_start_1 .. :try_end_1} :catchall_1
+
+    .line 724
+    goto :goto_2
+
+    .line 723
+    :catchall_1
+    move-exception p0
+
+    .line 725
+    :goto_2
+    return-void
+
+    .line 727
+""",
+            r"""    const/high16 v3, 0x10000000
+
+    const/4 v9, 0x4
+
+    if-eqz v2, :cond_c
+
+    .line 712
+    invoke-virtual {p0, v9}, Ljava/lang/String;->substring(I)Ljava/lang/String;
+
+    move-result-object p0
+
+    .line 713
+    if-nez p0, :cond_a
+
+    .line 714
+    return-void
+
+    .line 716
+    :cond_a
+    invoke-static {p1}, Lwork/doubao/gesture/runtime/AppLaunchSettings;->actKey(I)Ljava/lang/String;
+
+    move-result-object v2
+
+    invoke-static {v2}, Lswipe/SwipeManager;->getConfigValue(Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v2
+
+    invoke-static {p1}, Lwork/doubao/gesture/runtime/AppLaunchSettings;->modeKey(I)Ljava/lang/String;
+
+    move-result-object v3
+
+    invoke-static {v3}, Lswipe/SwipeManager;->getConfigValue(Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v3
+
+    invoke-static {v1, p0, v2, v3}, Lwork/doubao/gesture/runtime/AppLauncher;->launch(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+
+    return-void
+
+    .line 727
+""",
+        ),
+    ],
+}
+
+
+def apply_custom_command_window_patches(name: str, text: str) -> str:
+    """Applies the 2.1.17 app:-custom-command small-window patches."""
+    for old, new in CUSTOM_COMMAND_WINDOW_PATCHES.get(name, []):
+        if old not in text:
+            anchor = old.strip().splitlines()[0][:70]
+            raise SystemExit(f"{name}: custom-command window patch anchor not found: {anchor}")
+        text = text.replace(old, new, 1)
+    return text
+
+
+# ---------------------------------------------------------------------------
+# 2.1.18: bare-URI custom commands (e.g. aitoolbar://scan) share the same
+# small-window launcher.  FunctionManager's fallback URI branch reads the
+# per-key swipe_open_app_mode_ value and calls AppLauncher.launchUri.
+# ---------------------------------------------------------------------------
+
+URI_COMMAND_WINDOW_PATCHES: dict[str, list[tuple[str, str]]] = {
+    "FunctionManager.smali": [
+        (
+            r"""    .line 846
+    :cond_2c
+    :try_start_6
+    invoke-static {p0, v8}, Landroid/content/Intent;->parseUri(Ljava/lang/String;I)Landroid/content/Intent;
+
+    move-result-object p0
+
+    .line 847
+    if-eqz p0, :cond_2d
+
+    .line 848
+    invoke-virtual {p0, v3}, Landroid/content/Intent;->addFlags(I)Landroid/content/Intent;
+
+    .line 849
+    invoke-virtual {v1, p0}, Landroid/content/Context;->startActivity(Landroid/content/Intent;)V
+    :try_end_6
+    .catchall {:try_start_6 .. :try_end_6} :catchall_6
+
+    .line 852
+    :cond_2d
+    goto :goto_12
+
+    .line 851
+    :catchall_6
+    move-exception p0
+
+    .line 853
+    :goto_12
+    return-void
+""",
+            r"""    .line 846
+    :cond_2c
+    invoke-static {p1}, Lwork/doubao/gesture/runtime/AppLaunchSettings;->modeKey(I)Ljava/lang/String;
+
+    move-result-object v2
+
+    invoke-static {v2}, Lswipe/SwipeManager;->getConfigValue(Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v2
+
+    invoke-static {v1, p0, v2}, Lwork/doubao/gesture/runtime/AppLauncher;->launchUri(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)V
+
+    return-void
+""",
+        ),
+    ],
+}
+
+
+def apply_uri_command_window_patches(name: str, text: str) -> str:
+    """Applies the 2.1.18 bare-URI custom-command small-window patches."""
+    for old, new in URI_COMMAND_WINDOW_PATCHES.get(name, []):
+        if old not in text:
+            anchor = old.strip().splitlines()[0][:70]
+            raise SystemExit(f"{name}: uri-command window patch anchor not found: {anchor}")
+        text = text.replace(old, new, 1)
+    return text
+
+
 def load_public(path: Path) -> dict[tuple[str, str], int]:
     out: dict[tuple[str, str], int] = {}
     for line in path.read_text(encoding="utf-8", errors="ignore").splitlines():
@@ -587,6 +816,8 @@ def main() -> int:
                 raise SystemExit("SwipeSettingsUI 9-key section title not found (unexpected donor)")
             text = text.replace(NINE_KEY_TITLE_OLD, NINE_KEY_TITLE_NEW, 1)
         text = apply_app_launch_patches(p.name, text)
+        text = apply_custom_command_window_patches(p.name, text)
+        text = apply_uri_command_window_patches(p.name, text)
         (stage / p.name).write_text(text, encoding="utf-8")
         copied += 1
     if copied < 200:

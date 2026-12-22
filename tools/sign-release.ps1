@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $project = Split-Path -Parent $PSScriptRoot
-$version = '2.1.16'
+$version = '2.1.21'
 # AGP refuses non-ASCII project paths and Robolectric cannot execute tests
 # from them on this machine.  When launched from the Chinese desktop source
 # directory, mirror the sources to an ASCII build directory, run the real

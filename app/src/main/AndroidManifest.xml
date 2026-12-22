@@ -6,6 +6,9 @@
          picker; the IME process cannot (package visibility on Android 11+). -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
+    <!-- 「检测更新」uses GitHub Releases API over HTTPS. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Lets the module process start an activity from the background, which is
          how apps invisible to the IME process get launched. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />

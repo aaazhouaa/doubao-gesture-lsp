@@ -118,6 +118,9 @@ public final class SettingsAugment {
             restore.setOnClickListener(v -> startImport(activity));
             buttons.addView(restore, restoreLp);
             card.addView(buttons, buttonsLp);
+
+            // 2.1.20: bottom-of-settings update check (GitHub Releases API, no server).
+            UpdateChecker.addSection(parent, activity);
         } catch (Throwable error) {
             Bridge.logError("add backup section", error);
         }
