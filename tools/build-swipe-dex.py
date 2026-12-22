@@ -75,6 +75,10 @@ UI_METHOD_NEW = """.method public static createSettingsUI(Landroid/app/Activity;
 
     invoke-direct {v0, p0}, Landroid/widget/ScrollView;-><init>(Landroid/content/Context;)V
 
+    const/4 v2, 0x1
+
+    invoke-virtual {v0, v2}, Landroid/widget/ScrollView;->setFillViewport(Z)V
+
     new-instance v1, Landroid/widget/LinearLayout;
 
     invoke-direct {v1, p0}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V

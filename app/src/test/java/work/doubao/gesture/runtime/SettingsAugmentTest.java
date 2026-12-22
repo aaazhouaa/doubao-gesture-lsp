@@ -1,6 +1,7 @@
 package work.doubao.gesture.runtime;
 
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.view.View;
@@ -42,10 +43,16 @@ public class SettingsAugmentTest {
         LinearLayout parent = new LinearLayout(activity);
         SettingsAugment.addBackupSection(parent, activity);
         assertTrue("content must be moved below the status-bar inset", parent.getPaddingTop() > 0);
-        View card = parent.getChildAt(0);
-        assertTrue(card instanceof ViewGroup);
-        assertTrue(containsButton((ViewGroup) card, "备份配置"));
-        assertTrue(containsButton((ViewGroup) card, "恢复配置"));
+        ViewGroup card = null;
+        for (int i = 0; i < parent.getChildCount(); i++) {
+            View child = parent.getChildAt(i);
+            if (child instanceof ViewGroup && containsButton((ViewGroup) child, "备份配置")) {
+                card = (ViewGroup) child;
+                break;
+            }
+        }
+        assertNotNull("backup card must still be present below the spacer", card);
+        assertTrue(containsButton(card, "恢复配置"));
     }
 
     private static boolean containsButton(ViewGroup group, String label) {

@@ -40,7 +40,7 @@ import java.util.regex.Pattern;
  */
 public final class UpdateChecker {
     /** Keep in sync with app/build.gradle versionName. */
-    public static final String CURRENT_VERSION = "2.1.22";
+    public static final String CURRENT_VERSION = "2.1.23";
 
     private static final String REPO = "screaminrain/doubao-gesture-lsp";
     public static final String RELEASES_PAGE =
@@ -62,63 +62,63 @@ public final class UpdateChecker {
         try {
             LinearLayout card = new LinearLayout(context);
             card.setOrientation(LinearLayout.VERTICAL);
-            card.setPadding(dp(context, 20), dp(context, 18), dp(context, 20), dp(context, 18));
+            card.setPadding(dp(context, 16), dp(context, 14), dp(context, 16), dp(context, 14));
             GradientDrawable background = new GradientDrawable();
             background.setColor(Color.WHITE);
-            background.setCornerRadius(dp(context, 14));
+            background.setCornerRadius(dp(context, 12));
             card.setBackground(background);
             card.setElevation(dp(context, 1));
             LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            cardLp.setMargins(dp(context, 16), dp(context, 12), dp(context, 16), dp(context, 6));
+            cardLp.setMargins(dp(context, 16), dp(context, 8), dp(context, 16), dp(context, 6));
             parent.addView(card, cardLp);
 
             TextView title = new TextView(context);
             title.setText("检测更新");
             title.setTextColor(Color.rgb(32, 36, 43));
-            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
             title.setTypeface(Typeface.DEFAULT_BOLD);
             card.addView(title);
 
             TextView hint = new TextView(context);
             hint.setText("通过 GitHub Releases 查询最新版本。");
             hint.setTextColor(Color.rgb(108, 116, 128));
-            hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             hint.setLineSpacing(dp(context, 2), 1f);
             LinearLayout.LayoutParams hintLp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            hintLp.topMargin = dp(context, 8);
+            hintLp.topMargin = dp(context, 6);
             card.addView(hint, hintLp);
 
             final TextView status = new TextView(context);
             status.setText("当前版本：v" + CURRENT_VERSION);
             status.setTextColor(Color.rgb(108, 116, 128));
-            status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             LinearLayout.LayoutParams statusLp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            statusLp.topMargin = dp(context, 8);
+            statusLp.topMargin = dp(context, 6);
             card.addView(status, statusLp);
 
             Button check = new Button(context);
             check.setText("检查更新");
             check.setAllCaps(false);
-            check.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            check.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
             check.setTypeface(Typeface.DEFAULT_BOLD);
             check.setTextColor(Color.rgb(44, 78, 190));
             GradientDrawable bg = new GradientDrawable();
             bg.setColor(Color.rgb(235, 240, 255));
-            bg.setCornerRadius(dp(context, 11));
+            bg.setCornerRadius(dp(context, 10));
             check.setBackground(bg);
 
             Button github = new Button(context);
             github.setText("GitHub");
             github.setAllCaps(false);
-            github.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            github.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
             github.setTypeface(Typeface.DEFAULT_BOLD);
             github.setTextColor(Color.rgb(44, 78, 190));
             GradientDrawable bgGithub = new GradientDrawable();
             bgGithub.setColor(Color.rgb(235, 240, 255));
-            bgGithub.setCornerRadius(dp(context, 11));
+            bgGithub.setCornerRadius(dp(context, 10));
             github.setBackground(bgGithub);
             github.setOnClickListener(v -> openUrl(context, PROJECT_URL));
 
@@ -126,12 +126,12 @@ public final class UpdateChecker {
             buttons.setOrientation(LinearLayout.HORIZONTAL);
             LinearLayout.LayoutParams buttonsLp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            buttonsLp.topMargin = dp(context, 12);
+            buttonsLp.topMargin = dp(context, 10);
             card.addView(buttons, buttonsLp);
 
-            LinearLayout.LayoutParams checkLp = new LinearLayout.LayoutParams(0, dp(context, 46), 1f);
+            LinearLayout.LayoutParams checkLp = new LinearLayout.LayoutParams(0, dp(context, 40), 1f);
             buttons.addView(check, checkLp);
-            LinearLayout.LayoutParams githubLp = new LinearLayout.LayoutParams(0, dp(context, 46), 1f);
+            LinearLayout.LayoutParams githubLp = new LinearLayout.LayoutParams(0, dp(context, 40), 1f);
             githubLp.leftMargin = dp(context, 10);
             buttons.addView(github, githubLp);
             check.setOnClickListener(v -> checkUpdate(context, status, check));

@@ -70,35 +70,40 @@ public final class SettingsAugment {
             // / cutout and its touches were intercepted by the system bar.
             // Move the retained content below the inset with a visual gap.
             parent.setPadding(dp(context, 16), statusBarHeight(context) + dp(context, 48),
-                    dp(context, 16), dp(context, 28));
+                    dp(context, 16), dp(context, 20));
+            tuneTopSections(parent, context);
+            View spacer = new View(context);
+            parent.addView(spacer, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
             LinearLayout card = new LinearLayout(context);
             card.setOrientation(LinearLayout.VERTICAL);
-            card.setPadding(dp(context, 20), dp(context, 18), dp(context, 20), dp(context, 18));
+            card.setPadding(dp(context, 16), dp(context, 14), dp(context, 16), dp(context, 14));
             GradientDrawable background = new GradientDrawable();
             background.setColor(Color.WHITE);
-            background.setCornerRadius(dp(context, 14));
+            background.setCornerRadius(dp(context, 12));
             card.setBackground(background);
             card.setElevation(dp(context, 1));
             LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            cardLp.setMargins(dp(context, 16), dp(context, 12), dp(context, 16), dp(context, 6));
+            cardLp.setMargins(dp(context, 16), dp(context, 8), dp(context, 16), dp(context, 6));
             parent.addView(card, cardLp);
 
             TextView title = new TextView(context);
             title.setText("备份与恢复");
             title.setTextColor(Color.rgb(32, 36, 43));
-            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
             title.setTypeface(Typeface.DEFAULT_BOLD);
             card.addView(title);
 
             TextView hint = new TextView(context);
             hint.setText("备份 9 键 / 26 键的下滑动作、自定义指令、标签和上滑符号配置；不包含外观特效或账号密钥。");
             hint.setTextColor(Color.rgb(108, 116, 128));
-            hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             hint.setLineSpacing(dp(context, 2), 1f);
             LinearLayout.LayoutParams hintLp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            hintLp.topMargin = dp(context, 8);
+            hintLp.topMargin = dp(context, 6);
             card.addView(hint, hintLp);
 
             LinearLayout buttons = new LinearLayout(context);
@@ -106,15 +111,15 @@ public final class SettingsAugment {
             buttons.setGravity(Gravity.CENTER_VERTICAL);
             LinearLayout.LayoutParams buttonsLp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            buttonsLp.topMargin = dp(context, 14);
+            buttonsLp.topMargin = dp(context, 10);
 
             Button export = makeButton(context, "备份配置", Color.rgb(70, 108, 255), Color.WHITE);
             export.setOnClickListener(v -> startExport(activity));
-            buttons.addView(export, new LinearLayout.LayoutParams(0, dp(context, 46), 1f));
+            buttons.addView(export, new LinearLayout.LayoutParams(0, dp(context, 40), 1f));
 
             Button restore = makeButton(context, "恢复配置", Color.rgb(235, 240, 255), Color.rgb(44, 78, 190));
-            LinearLayout.LayoutParams restoreLp = new LinearLayout.LayoutParams(0, dp(context, 46), 1f);
-            restoreLp.leftMargin = dp(context, 10);
+            LinearLayout.LayoutParams restoreLp = new LinearLayout.LayoutParams(0, dp(context, 40), 1f);
+            restoreLp.leftMargin = dp(context, 8);
             restore.setOnClickListener(v -> startImport(activity));
             buttons.addView(restore, restoreLp);
             card.addView(buttons, buttonsLp);
@@ -126,16 +131,52 @@ public final class SettingsAugment {
         }
     }
 
+    /** 2.1.23: shrink the four top collapsible bars and move them toward the centre. */
+    private static void tuneTopSections(LinearLayout parent, Context context) {
+        try {
+            int count = parent.getChildCount();
+            for (int i = 0; i < count; i++) {
+                View child = parent.getChildAt(i);
+                ViewGroup.LayoutParams raw = child.getLayoutParams();
+                if (raw instanceof LinearLayout.LayoutParams) {
+                    LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) raw;
+                    lp.leftMargin = dp(context, 30);
+                    lp.rightMargin = dp(context, 30);
+                    child.setLayoutParams(lp);
+                }
+                if (child instanceof ViewGroup) {
+                    ViewGroup group = (ViewGroup) child;
+                    if (group.getChildCount() == 1) {
+                        View inner = group.getChildAt(0);
+                        if (inner instanceof ViewGroup) {
+                            ViewGroup innerGroup = (ViewGroup) inner;
+                            for (int j = 0; j < innerGroup.getChildCount(); j++) {
+                                View innerChild = innerGroup.getChildAt(j);
+                                if (innerChild instanceof TextView) {
+                                    ((TextView) innerChild).setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+                                }
+                            }
+                            inner.setPadding(dp(context, 20), dp(context, 12),
+                                    dp(context, 20), dp(context, 12));
+                        }
+                    }
+                }
+            }
+        } catch (Throwable error) {
+            Bridge.logError("tune top sections", error);
+        }
+    }
+
     private static Button makeButton(Context context, String text, int background, int foreground) {
         Button button = new Button(context);
         button.setText(text);
         button.setAllCaps(false);
-        button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         button.setTypeface(Typeface.DEFAULT_BOLD);
         button.setTextColor(foreground);
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(background);
-        bg.setCornerRadius(dp(context, 11));
+        bg.setCornerRadius(dp(context, 10));
         button.setBackground(bg);
         return button;
     }

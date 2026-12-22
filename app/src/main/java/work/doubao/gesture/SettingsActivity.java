@@ -41,7 +41,7 @@ public final class SettingsActivity extends Activity {
 
         TextView title = text("豆包下滑手势", 27, Color.rgb(24, 27, 33), true);
         column.addView(title);
-        TextView subtitle = text("独立 LSPosed 模块 · 2.1.22 · 目标官方豆包输入法 1.5.10", 14,
+        TextView subtitle = text("独立 LSPosed 模块 · 2.1.23 · 目标官方豆包输入法 1.5.10", 14,
                 Color.rgb(104, 112, 125), false);
         LinearLayout.LayoutParams subtitleLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
