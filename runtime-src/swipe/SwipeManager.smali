@@ -2255,8 +2255,15 @@
     :cond_openapp_plain
     invoke-static {p0}, Lswipe/FunctionManager;->handleAction(Ljava/lang/String;)V
 
+    invoke-static {p0}, Lswipe/FunctionManager;->isCopyAction(Ljava/lang/String;)Z
+
+    move-result v1
+
+    if-nez v1, :cond_skip_commit
+
     invoke-static {}, Lswipe/SwipeManager;->keyboardJniStopInputAndCommitPinyin()V
 
+    :cond_skip_commit
     .line 351
     :cond_8
     goto :goto_2

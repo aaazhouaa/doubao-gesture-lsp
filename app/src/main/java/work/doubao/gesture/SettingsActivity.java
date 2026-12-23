@@ -41,7 +41,7 @@ public final class SettingsActivity extends Activity {
 
         TextView title = text("豆包下滑手势", 27, Color.rgb(24, 27, 33), true);
         column.addView(title);
-        TextView subtitle = text("独立 LSPosed 模块 · 2.1.27 · 目标官方豆包输入法 1.5.10 / 1.5.11", 14,
+        TextView subtitle = text("独立 LSPosed 模块 · 2.1.29 · 目标官方豆包输入法 1.5.10 / 1.5.11", 14,
                 Color.rgb(104, 112, 125), false);
         LinearLayout.LayoutParams subtitleLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -61,15 +61,6 @@ public final class SettingsActivity extends Activity {
         column.addView(card, cardLp);
 
         card.addView(text("精简版：3 个核心功能 + 配置备份", 18, Color.rgb(24, 27, 33), true));
-        TextView body = text("当前只保留：26 键下滑、下滑标签、附加功能，并在附加功能中提供横屏 9 键数字全宽开关及下滑与上滑配置的备份/恢复。"
-                + "已移除顶部声明、9 键下滑、增强侧栏、触摸特效、立体效果、动态模糊、界面微调、颜色覆盖和调试菜单。\n\n"
-                + "默认配置：26 键的 C / X / V 分别对应 全复制 / 全剪切 / 粘贴。其余按键动作、标签、上滑符号都可在设置中调整。", 15,
-                Color.rgb(67, 74, 86), false);
-        body.setLineSpacing(dp(3), 1f);
-        LinearLayout.LayoutParams bodyLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        bodyLp.topMargin = dp(12);
-        card.addView(body, bodyLp);
 
         Button open = new Button(this);
         open.setText("打开下滑手势设置");

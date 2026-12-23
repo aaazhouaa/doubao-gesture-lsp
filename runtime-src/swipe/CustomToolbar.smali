@@ -1226,7 +1226,9 @@
 .end method
 
 .method public static handleButton(Ljava/lang/String;)V
-    .locals 1
+    .locals 2
+
+    move-object v1, p0
 
     .line 306
     if-eqz p0, :cond_3
@@ -1268,6 +1270,12 @@
 
     .line 314
     :goto_0
+    invoke-static {v1}, Lswipe/FunctionManager;->isCopyAction(Ljava/lang/String;)Z
+
+    move-result v0
+
+    if-nez v0, :cond_2
+
     invoke-static {}, Lcom/bytedance/android/doubaoime/KeyboardJni;->getKeyboardJni()Lcom/bytedance/android/doubaoime/KeyboardJni;
 
     move-result-object p0

@@ -77,6 +77,8 @@ public final class RuntimeBootstrap {
     private static Method mClearSettingsRefs;
     private static Method mToolbarAttach;
     private static Method mToolbarRebuild;
+    private static Method mOnTouchEvent;
+    private static Method mInvokeOriginalMethod;
     private static Field mThemeKeyRectsField;
     private static Map<String, Rect> mThemeKeyRects;
     private static Field mPaintField;
@@ -490,6 +492,14 @@ public final class RuntimeBootstrap {
     // ---------------------------------------------------------------------
     private static void installTouchHook() throws Exception {
         Method onTouch = keyboardViewClass.getDeclaredMethod("onTouchEvent", MotionEvent.class);
+        mOnTouchEvent = onTouch;
+        try {
+            mInvokeOriginalMethod = XposedBridge.class.getMethod("invokeOriginalMethod",
+                    java.lang.reflect.Member.class, Object.class, Object[].class);
+        } catch (Throwable error) {
+            mInvokeOriginalMethod = null;
+            Bridge.logError("invokeOriginalMethod unavailable", unwrap(error));
+        }
         XposedBridge.hookMethod(onTouch, new XC_MethodHook() {
             @Override
             protected void beforeHookedMethod(MethodHookParam param) {
@@ -535,11 +545,21 @@ public final class RuntimeBootstrap {
             Bridge.setCurrentKeycode(state.code);
             invokeHandleSwipe(0, touchX, touchY);
             playDownEffects(view, touchX, touchY);
+            // "显示在输入框" keeps the active pinyin in the editor as composing text.
+            // If the host receives ACTION_DOWN for a swipe-capable key while text is
+            // selected, its own touch/input handling rewrites that composing text and
+            // the selection is gone before the swipe even finishes.  Hold the DOWN back
+            // and only replay it as a normal tap when the gesture is not a swipe.
+            if (shouldHoldForSelection(state)) {
+                state.held = true;
+                state.heldDown = MotionEvent.obtain(event);
+                param.setResult(Boolean.TRUE);
+            }
             return;
         }
         if (action == MotionEvent.ACTION_POINTER_DOWN) {
             state.multiTouch = true;
-            if (state.consumed) param.setResult(Boolean.TRUE);
+            if (state.consumed || state.held) param.setResult(Boolean.TRUE);
             return;
         }
         if (action == MotionEvent.ACTION_MOVE) {
@@ -547,8 +567,14 @@ public final class RuntimeBootstrap {
                 param.setResult(Boolean.TRUE);
                 return;
             }
-            if (state.multiTouch || state.code == 0) return;
-            if (KeyMap.isNumberBoard(state.kbdType)) return;
+            if (state.multiTouch || state.code == 0) {
+                if (state.held) param.setResult(Boolean.TRUE);
+                return;
+            }
+            if (KeyMap.isNumberBoard(state.kbdType)) {
+                if (state.held) param.setResult(Boolean.TRUE);
+                return;
+            }
             float dy = y - state.startY;
             float threshold = Math.max(1f, configFloat("swipe_down_threshold", 30f))
                     * view.getResources().getDisplayMetrics().density;
@@ -557,7 +583,12 @@ public final class RuntimeBootstrap {
                 state.direction = TouchState.DIRECTION_DOWN;
                 Bridge.setCurrentKeycode(state.code);
                 invokeHandleSwipe(2, touchX, touchY);
-                replaceWithCancel(param, event);
+                if (state.held) {
+                    // The host never saw DOWN, so there is nothing to cancel there.
+                    param.setResult(Boolean.TRUE);
+                } else {
+                    replaceWithCancel(param, event);
+                }
                 return;
             }
             if (dy < 0 && -dy >= threshold) {
@@ -567,9 +598,15 @@ public final class RuntimeBootstrap {
                     state.direction = TouchState.DIRECTION_UP_SYMBOL;
                     state.symbol = symbol;
                     Bridge.setCurrentKeycode(state.code);
-                    replaceWithCancel(param, event);
+                    if (state.held) {
+                        param.setResult(Boolean.TRUE);
+                    } else {
+                        replaceWithCancel(param, event);
+                    }
+                    return;
                 }
             }
+            if (state.held) param.setResult(Boolean.TRUE);
             return;
         }
         if (action == MotionEvent.ACTION_UP) {
@@ -591,7 +628,19 @@ public final class RuntimeBootstrap {
                 param.setResult(Boolean.TRUE);
                 return;
             }
+            boolean wasHeld = state.held;
+            boolean wasMultiTouch = state.multiTouch;
+            MotionEvent heldDown = state.heldDown;
+            state.heldDown = null;
             state.reset();
+            if (wasHeld && heldDown != null) {
+                // Not a swipe: give the host the tap it never saw.  A multi-touch
+                // gesture is dropped instead of being replayed as a single tap.
+                if (!wasMultiTouch) replayHeldTap(view, heldDown, event);
+                heldDown.recycle();
+                param.setResult(Boolean.TRUE);
+                return;
+            }
             // 123 / 返回 and other unmapped keys may switch boards on touch up.
             // A mapped letter key does not, so keep its type cached for the next
             // tap and for the candidate redraw that follows this touch event.
@@ -600,14 +649,62 @@ public final class RuntimeBootstrap {
         }
         if (action == MotionEvent.ACTION_CANCEL) {
             boolean consumed = state.consumed;
+            boolean wasHeld = state.held;
             boolean maySwitchBoard = state.code == 0;
             state.reset();
             if (maySwitchBoard) Bridge.invalidateKbdType();
-            if (consumed) param.setResult(Boolean.TRUE);
+            if (consumed || wasHeld) param.setResult(Boolean.TRUE);
             return;
         }
-        if (state.consumed && action == MotionEvent.ACTION_POINTER_UP) {
+        if ((state.consumed || state.held) && action == MotionEvent.ACTION_POINTER_UP) {
             param.setResult(Boolean.TRUE);
+        }
+    }
+
+    private static boolean shouldHoldForSelection(TouchState state) {
+        if (state.code == 0 || KeyMap.isNumberBoard(state.kbdType)) return false;
+        if (mInvokeOriginalMethod == null || mOnTouchEvent == null) return false;
+        if (!hasSwipeDownAction(state.code)) return false;
+        try {
+            return Bridge.hasTextSelection();
+        } catch (Throwable error) {
+            Bridge.logError("hasTextSelection", error);
+            return false;
+        }
+    }
+
+    private static boolean hasSwipeDownAction(int code) {
+        String custom = swipeConfig("swipe_custom_command_" + code);
+        if (configured(custom)) return true;
+        return configured(swipeConfig(String.valueOf(code)));
+    }
+
+    private static String swipeConfig(String key) {
+        try {
+            if (mGetConfigValue != null) {
+                Object value = mGetConfigValue.invoke(null, key);
+                if (value instanceof String) return (String) value;
+            }
+        } catch (Throwable error) {
+            Bridge.logError("getConfigValue " + key, unwrap(error));
+        }
+        return config(key);
+    }
+
+    private static void replayHeldTap(View view, MotionEvent down, MotionEvent up) {
+        if (mInvokeOriginalMethod == null || mOnTouchEvent == null) return;
+        MotionEvent downCopy = null;
+        MotionEvent upCopy = null;
+        try {
+            downCopy = MotionEvent.obtain(down);
+            upCopy = MotionEvent.obtain(up);
+            mInvokeOriginalMethod.invoke(null, mOnTouchEvent, view, new Object[]{downCopy});
+            mInvokeOriginalMethod.invoke(null, mOnTouchEvent, view, new Object[]{upCopy});
+        } catch (Throwable error) {
+            Bridge.logError("replay held tap", unwrap(error));
+        } finally {
+            if (downCopy != null) downCopy.recycle();
+            if (upCopy != null) upCopy.recycle();
         }
     }
 
@@ -673,6 +770,8 @@ public final class RuntimeBootstrap {
         String symbol = "";
         boolean multiTouch;
         boolean consumed;
+        boolean held;
+        MotionEvent heldDown;
 
         void reset() {
             startX = 0f;
@@ -683,6 +782,14 @@ public final class RuntimeBootstrap {
             symbol = "";
             multiTouch = false;
             consumed = false;
+            held = false;
+            if (heldDown != null) {
+                try {
+                    heldDown.recycle();
+                } catch (Throwable ignored) {
+                }
+                heldDown = null;
+            }
         }
     }
 

@@ -10,8 +10,8 @@ android {
         applicationId 'work.doubao.gesture'
         minSdk 26
         targetSdk 35
-        versionCode 20037
-        versionName '2.1.27'
+        versionCode 20039
+        versionName '2.1.29'
     }
 
     buildTypes {

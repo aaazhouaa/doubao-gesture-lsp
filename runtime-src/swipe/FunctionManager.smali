@@ -1099,6 +1099,39 @@
     return-void
 .end method
 
+.method public static isCopyAction(Ljava/lang/String;)Z
+    .locals 2
+
+    if-nez p0, :cond_0
+
+    const/4 v0, 0x0
+
+    return v0
+
+    :cond_0
+    invoke-static {p0}, Lswipe/FunctionManager;->getActionIndex(Ljava/lang/String;)I
+
+    move-result v1
+
+    const/4 v0, 0x1
+
+    if-eq v1, v0, :cond_1
+
+    const/4 v0, 0x2
+
+    if-ne v1, v0, :cond_2
+
+    :cond_1
+    const/4 v0, 0x1
+
+    return v0
+
+    :cond_2
+    const/4 v0, 0x0
+
+    return v0
+.end method
+
 .method public static MoveSelect()V
     .locals 5
 

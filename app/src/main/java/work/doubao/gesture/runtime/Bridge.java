@@ -3,6 +3,9 @@ package work.doubao.gesture.runtime;
 import android.content.Context;
 import android.os.SystemClock;
 import android.util.Log;
+import android.view.inputmethod.ExtractedText;
+import android.view.inputmethod.ExtractedTextRequest;
+import android.view.inputmethod.InputConnection;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Constructor;
@@ -48,6 +51,7 @@ public final class Bridge {
     private static volatile Method mGetCurrentKbdType;
     private static volatile Method mStopAndCommit;
     private static volatile Method mGetService;
+    private static volatile Method mGetInputConnection;
     private static volatile int kbdTypeCache = -2;
     private static volatile long kbdTypeAt;
     private static volatile boolean hasSwipeSymbols;
@@ -458,6 +462,33 @@ public final class Bridge {
             commit.invoke(ic, text, 1);
         } catch (Throwable error) {
             logError("commitText", unwrap(error));
+        }
+    }
+
+    /**
+     * True when the current editor has a non-empty text selection (start != end).
+     * Read-only: used before a swipe-capable key is allowed to reach the host IME,
+     * so the host's ACTION_DOWN handling cannot rewrite the selected composing text.
+     */
+    public static boolean hasTextSelection() {
+        try {
+            Object service = imeService();
+            if (service == null) return false;
+            Method getIc = mGetInputConnection;
+            if (getIc == null) {
+                getIc = service.getClass().getMethod("getCurrentInputConnection");
+                mGetInputConnection = getIc;
+            }
+            Object connection = getIc.invoke(service);
+            if (!(connection instanceof InputConnection)) return false;
+            ExtractedText extracted = ((InputConnection) connection)
+                    .getExtractedText(new ExtractedTextRequest(), 0);
+            if (extracted == null || extracted.text == null) return false;
+            int start = extracted.selectionStart;
+            int end = extracted.selectionEnd;
+            return start >= 0 && end >= 0 && start != end;
+        } catch (Throwable error) {
+            return false;
         }
     }
 
