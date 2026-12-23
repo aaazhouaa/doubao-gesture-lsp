@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $project = Split-Path -Parent $PSScriptRoot
-$version = '2.1.29'
+$version = '2.1.30'
 # AGP refuses non-ASCII project paths and Robolectric cannot execute tests
 # from them on this machine.  When launched from the Chinese desktop source
 # directory, mirror the sources to an ASCII build directory, run the real
@@ -8,18 +8,22 @@ $version = '2.1.29'
 if ($project -match '[^\x00-\x7F]') {
     $mirror = 'D:\DSH-gongzuo\DoubaoGestureLSP'
     Write-Host "Non-ASCII project path detected; building from ASCII mirror: $mirror"
-    robocopy $project $mirror /MIR /XD build .gradle dist __pycache__ /NFL /NDL /NJH /NJS /NP | Out-Null
+    robocopy $project $mirror /MIR /XD build .gradle dist __pycache__ keystore /XF local.properties /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { throw 'Failed to mirror sources to ASCII build directory' }
     & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $mirror 'tools\sign-release.ps1')
     if ($LASTEXITCODE -ne 0) { throw 'Release build failed in ASCII mirror' }
     $dist = Join-Path $project 'dist'
     New-Item -ItemType Directory -Force $dist | Out-Null
+    Get-ChildItem -LiteralPath $dist -File -ErrorAction SilentlyContinue | Remove-Item -Force
     robocopy (Join-Path $mirror 'dist') $dist "DoubaoGestureLSP-$version*" /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { throw 'Failed to copy release artifacts back' }
     Get-ChildItem -LiteralPath $dist -Filter "DoubaoGestureLSP-$version*" | Select-Object Name, Length
     exit 0
 }
-$javaHome = 'D:\Android\Android Studio\jbr'
+$javaHome = 'D:\tools\jdk\jdk-21.0.13.1+2'
+if (-not (Test-Path -LiteralPath $javaHome)) {
+    $javaHome = 'D:\Android\Android Studio\jbr'
+}
 $sdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk'
 $buildTools = Join-Path $sdk 'build-tools\37.0.0'
 $gradle = 'D:\tools\gradle\gradle-9.3.0\bin\gradle.bat'
@@ -47,6 +51,8 @@ Get-Content -LiteralPath $properties | ForEach-Object {
     $key, $value = $_ -split '=', 2
     $config[$key] = $value
 }
+$distDir = Join-Path $project 'dist'
+Get-ChildItem -LiteralPath $distDir -File -ErrorAction SilentlyContinue | Remove-Item -Force
 $env:JAVA_HOME = $javaHome
 & $gradle -p $project :app:testDebugUnitTest :app:assembleRelease --no-daemon --console=plain
 if ($LASTEXITCODE -ne 0) { throw 'Release build failed' }

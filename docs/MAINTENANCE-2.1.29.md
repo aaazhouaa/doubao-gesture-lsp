@@ -1,5 +1,8 @@
 # 豆包下滑手势 2.1.29 维护要点
 
+> 说明：本文件第 1–6 节记录的是 2.1.29 原始 dex 版本的实现与产物。
+> 2026-12 起工程已改为 Java 源码构建，当前构建方式见第 7 节。
+
 ## 1. 2.1.28 修复无效的补充分析
 
 - 2.1.28 只让 `copy` / `copyall` 在 `handleAction` 之后跳过 `stopInputAndCommitPinyin()`，但真机仍复现
@@ -88,10 +91,8 @@
 - `classes.dex`：124,712 字节，SHA-256 `07c9c45c5c86498501132a0784c53166aa685c6f4454ffda8deb0f0dcef401db`。
 - `swipe.dex` / `swipe_1_5_10.dex`：392,908 字节，哈希与 2.1.28 相同（`4594f14e…b3fa0` / `b92bb554…212924`）。
 - 单测 22/22 通过（BridgeTest 8、KeyMapTest 7、SettingsAugmentTest 2、UpdateCheckerTest 4、SettingsActivityTest 1）。
-- 备份：`backups/DoubaoGestureLSP-2.1.29.apk`、`backups/DoubaoGestureLSP-2.1.29-source.zip`、
-  `backups/SHA256SUMS-2.1.29.txt`；`backups/runtime-src-1.5.10/swipe/` 是当前 2.1.29 仍在使用的
-  `swipe_1_5_10.dex` 对应的反编译源快照（原目录名 `runtime-src-1.5.10-2.1.28`，清理旧版本备份时已去掉版本号）。
-  2.1.28 及更早的发布备份（APK、源码包、校验文件、旧文档副本）已按要求清理。
+- 历史备份目录已在 v2.1.30 发布前的清理中移除；`swipe_1_5_10.dex` 作为二进制兼容资源
+  保留在 `app/src/main/resources/swipe_1_5_10.dex`。
 
 ## 6. 真机回归重点
 
@@ -105,3 +106,70 @@
 7. 主界面：标题下只显示「精简版：3 个核心功能 + 配置备份」，不再出现说明段落。
 8. 若仍失败：确认模块版本为 2.1.29；抓 `adb logcat -s DoubaoGesture` 查看是否有
    `invokeOriginalMethod unavailable`、`replay held tap`、`hasTextSelection` 等错误。
+
+## 7. Java 化改造（当前构建方式）
+
+2.1.29 的 `swipe.*` smali 已全部反编译为 Java 并纳入 Gradle 工程，
+1.5.11+ 使用由 Java 源码生成的 `swipe.dex`。
+
+### 7.1 源码与加载
+
+- 运行时源码：`app/src/main/java/swipe/`，共 41 个 `.java` 文件（40 个运行时类
+  加 `NativeManager` shim），保持原 `swipe.*` 包名、类名、字段名和方法名不变。
+  引导层通过字符串/反射引用，例如
+  `Class.forName("swipe.SwipeManager", true, swipeLoader)`。
+- Gradle 任务：
+  - `compileSwipeJava`：单独编译 `swipe/**` 与
+    `work/doubao/gesture/runtime/**` 的 Java 源码；
+  - `jarSwipeClasses` / `dexSwipeClasses`：只取 `swipe/**` 编译结果，经 D8
+    生成 `app/build/generated/swipe-res/swipe.dex`；
+  - `swipe/**` 除 `NativeManager.java` 外从模块自身的 `classes.dex` 中排除，
+    避免重复打包；`swipe.NativeManager` 是模块 `Bridge` 的 shim，必须留在
+    `classes.dex`，由 `DualClassLoader` 特判交给模块类加载器。
+- `RuntimeBootstrap.createSwipeLoader(ClassLoader targetLoader)`：
+  - 豆包输入法 `versionCode >= 100511012`（1.5.11+）：从 APK 资源中释放
+    生成的 `swipe.dex`，用 `DexClassLoader` 加载，父加载器为
+    `DualClassLoader(targetLoader, moduleLoader)`；
+  - 豆包输入法 1.5.10（`versionCode < 100511012`）：释放
+    `swipe_1_5_10.dex` 并使用它，属于旧版兼容回退。
+- `app/src/main/resources/` 仅保留 `swipe_1_5_10.dex`；`swipe.dex` 是
+  Gradle 从 Java 源码生成的构建产物。
+- `app/libs/host/` 的 `classes.jar` / `classes2.jar` / `classes3.jar` /
+  `classes4.jar` 为宿主编译桩，通过 `compileOnly` 引入，不会打进 APK。
+
+### 7.2 构建命令
+
+```bat
+set JAVA_HOME=D:\tools\jdk\jdk-21.0.13.1+2
+set PATH=%JAVA_HOME%\bin;%PATH%
+D:\tools\gradle\gradle-9.3.0\bin\gradle.bat -p . :app:testDebugUnitTest :app:assembleRelease --no-daemon --console=plain
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\sign-release.ps1
+```
+
+或直接执行 `tools\rebuild.ps1`（内部完成单测、Release、签名和校验）。
+
+### 7.3 维护规则
+
+- 修改 1.5.11+ 行为时直接改 `app/src/main/java/swipe/` 下的 Java 源码；
+  `swipe_1_5_10.dex` 是 1.5.10 专用的预编译兼容资源，不要改动它。
+- 旧 smali 运行时目录 `runtime-src/` 与重汇编脚本（`tools/build-dex.ps1`、
+  `tools/build-swipe-dex.py`）已在 v2.1.30 清理删除。
+- 若需要兼容新的宿主版本，先更新 `app/libs/host/` 的编译桩，并同步修改
+  `swipe/` 源码中的宿主引用；`tools/check-target-anchors.py` 可用于核对
+  新宿主 APK 的关键锚点。
+- `swipe_1_5_10.dex` 只在 1.5.10 回退路径使用，更新它不会影响 1.5.11+ 的
+  Java 运行时。
+
+### 7.4 当前产物与验证（Java 构建）
+
+- `dist/DoubaoGestureLSP-2.1.30.apk`：当前修复版构建产物；APK 内 dex 条目为
+  `classes.dex` + 生成的 `swipe.dex` + `swipe_1_5_10.dex`。
+- `swipe.dex` 共 287 个 `swipe.*` 类（`NativeManager` 不在其中，位于
+  `classes.dex`）；与原始 `swipe.dex` 的 286 个类相比，
+  外层类缺失方法签名 0、缺失字段 0；差异仅为 JADX/Java 编译器生成的匿名类
+  与 synthetic 命名（`CustomToolbar$0`、`DebugLog$1`、`LSHook$0`、
+  `LSHook$PanelManager$0`、`ThemeManager$0`）以及额外 lambda/accessor。
+- 未打入任何 `com.bytedance.*` / `androidx.*` / `com.google.android.material.*`
+  宿主类；`app/libs/host/` 仅在编译期使用。
+- 单元测试 22/22 通过；`apksigner verify`（v2/v3）与 `zipalign -c -v 4` 通过；
+  签名证书 SHA-256 与 2.1.27/2.1.28/2.1.29 一致。

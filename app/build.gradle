@@ -2,6 +2,21 @@ plugins {
     id 'com.android.application'
 }
 
+// All recovered swipe runtime classes are shipped in the standalone swipe.dex
+// built below, with one exception: swipe.NativeManager is the shim that talks
+// to the module's Bridge, and DualClassLoader resolves it from the module class
+// loader at runtime.  Keep that one file in the module's classes.dex and
+// exclude the rest of swipe/** from the normal Java compilation.
+def swipeShimExcludes = []
+fileTree("src/main/java/swipe") {
+    include "**/*.java"
+    exclude "NativeManager.java"
+}.visit { details ->
+    if (!details.directory) {
+        swipeShimExcludes.add("swipe/" + details.relativePath.pathString.replace('\\', '/'))
+    }
+}
+
 android {
     namespace 'work.doubao.gesture'
     compileSdk 37
@@ -10,8 +25,8 @@ android {
         applicationId 'work.doubao.gesture'
         minSdk 26
         targetSdk 35
-        versionCode 20039
-        versionName '2.1.29'
+        versionCode 20040
+        versionName '2.1.30'
     }
 
     buildTypes {
@@ -23,6 +38,14 @@ android {
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main {
+            java {
+                exclude swipeShimExcludes
+            }
+        }
     }
 
     testOptions {
@@ -44,8 +67,91 @@ android {
     }
 }
 
+// The recovered swipe runtime is authored in Java (src/main/java/swipe).
+// Compile that subtree separately and turn it into a standalone swipe.dex
+// resource.  The loader then keeps the original, proven DexClassLoader path
+// instead of trying to load swipe.* classes from the module APK itself.
+def swipeJavaOutput = layout.buildDirectory.dir("generated/swipe-classes")
+def swipeJarDir = layout.buildDirectory.dir("generated/swipe")
+def swipeDexDir = layout.buildDirectory.dir("generated/swipe-res")
+def swipeBuildTools = new File(android.sdkDirectory, "build-tools/37.0.0")
+def swipeAndroidJar = new File(android.sdkDirectory, "platforms/android-37/android.jar")
+def swipeD8 = new File(swipeBuildTools, "d8.bat")
+
+def compileSwipeJava = tasks.register("compileSwipeJava", JavaCompile) {
+    source = fileTree("src/main/java") {
+        include "swipe/**/*.java"
+        include "work/doubao/gesture/runtime/**/*.java"
+    }
+    classpath = files(
+            android.bootClasspath,
+            fileTree("libs/host") { include "*.jar" },
+            "libs/xposed-stub.jar",
+            "libs/shizuku-stub.jar")
+    destinationDirectory.set(swipeJavaOutput)
+    options.encoding = "UTF-8"
+    sourceCompatibility = "17"
+    targetCompatibility = "17"
+}
+
+def jarSwipeClasses = tasks.register("jarSwipeClasses", Jar) {
+    dependsOn compileSwipeJava
+    from(swipeJavaOutput) {
+        include "swipe/**"
+        exclude "swipe/NativeManager*.class"
+    }
+    archiveFileName.set("swipe-classes.jar")
+    destinationDirectory.set(swipeJarDir)
+}
+
+tasks.register("dexSwipeClasses", Exec) {
+    dependsOn jarSwipeClasses
+    inputs.file(layout.buildDirectory.file("generated/swipe/swipe-classes.jar"))
+    outputs.file(layout.buildDirectory.file("generated/swipe-res/swipe.dex"))
+    doFirst {
+        def out = swipeDexDir.get().asFile
+        out.mkdirs()
+        def old = new File(out, "swipe.dex")
+        if (old.exists()) old.delete()
+        def oldClasses = new File(out, "classes.dex")
+        if (oldClasses.exists()) oldClasses.delete()
+        commandLine swipeD8.absolutePath,
+                "--min-api", "26",
+                "--lib", swipeAndroidJar.absolutePath,
+                "--output", out.absolutePath,
+                layout.buildDirectory.file("generated/swipe/swipe-classes.jar").get().asFile.absolutePath
+        environment "JAVA_HOME", System.getProperty("java.home")
+    }
+    doLast {
+        def out = swipeDexDir.get().asFile
+        def produced = new File(out, "classes.dex")
+        if (!produced.isFile()) throw new GradleException("d8 did not produce classes.dex")
+        if (!produced.renameTo(new File(out, "swipe.dex"))) {
+            throw new GradleException("cannot rename classes.dex to swipe.dex")
+        }
+    }
+}
+
+android.sourceSets.main.resources.srcDirs += swipeDexDir
+tasks.named("preBuild") { dependsOn "dexSwipeClasses" }
+
 dependencies {
     compileOnly files('libs/xposed-stub.jar')
+    compileOnly files('libs/shizuku-stub.jar')
+    // Official 豆包输入法 1.5.11 host classes.  compileOnly: never packaged
+    // into the module APK; the swipe runtime resolves them from the target
+    // process class loader at runtime.
+    compileOnly fileTree(dir: 'libs/host', include: ['*.jar'])
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.robolectric:robolectric:4.18.1'
+    // swipe/** is excluded from the main source set (it ships as swipe.dex),
+    // but unit tests still compile against those classes.
+    testImplementation files(swipeJarDir.map { it.file("swipe-classes.jar") })
+    testRuntimeOnly files(swipeJarDir.map { it.file("swipe-classes.jar") })
+}
+
+tasks.configureEach {
+    if (name == "compileDebugUnitTestJavaWithJavac" || name == "testDebugUnitTest") {
+        dependsOn "jarSwipeClasses"
+    }
 }

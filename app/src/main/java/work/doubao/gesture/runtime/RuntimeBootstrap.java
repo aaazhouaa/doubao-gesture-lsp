@@ -129,13 +129,7 @@ public final class RuntimeBootstrap {
         }
         try {
             ensureLandscapeDefaults(appContext);
-            File dex = extractRuntimeDex(appContext);
-            DualClassLoader parent = new DualClassLoader(loader, RuntimeBootstrap.class.getClassLoader());
-            String dexTag = dex.getName().replace(".dex", "").replaceAll("[^A-Za-z0-9_]", "_");
-            File opt = new File(appContext.getCodeCacheDir(), "doubao_gesture_opt_" + dexTag);
-            if (!opt.exists()) opt.mkdirs();
-            swipeLoader = new dalvik.system.DexClassLoader(dex.getAbsolutePath(), opt.getAbsolutePath(),
-                    null, parent);
+            swipeLoader = createSwipeLoader(loader);
             resolveRuntime();
             // Each feature is independent: a failed UI/activity hook must not
             // prevent the About entry or keyboard hooks from being installed.
@@ -195,6 +189,33 @@ public final class RuntimeBootstrap {
         return context != null && TARGET_PACKAGE.equals(context.getPackageName());
     }
 
+    /**
+     * The Android build compiles the Java {@code swipe.*} sources into a
+     * standalone {@code swipe.dex} resource.  Loading that dex keeps the
+     * recovered runtime isolated from the module APK class loader while the
+     * {@link DualClassLoader} parent supplies official host classes.
+     */
+    private static ClassLoader createSwipeLoader(ClassLoader targetLoader) throws Exception {
+        DualClassLoader parent = new DualClassLoader(targetLoader, RuntimeBootstrap.class.getClassLoader());
+        File dex = extractRuntimeDex(appContext);
+        File opt = new File(appContext.getCodeCacheDir(),
+                "doubao_gesture_opt_" + dex.getName().replace('.', '_'));
+        if (!opt.exists()) opt.mkdirs();
+        Bridge.log("swipe runtime: " + dex.getAbsolutePath());
+        return new dalvik.system.DexClassLoader(dex.getAbsolutePath(), opt.getAbsolutePath(), null, parent);
+    }
+
+    /** 1.5.10 uses the old obfuscated runtime; 1.5.11+ uses the Java-built swipe.dex. */
+    private static String runtimeAssetName(Context context) {
+        try {
+            int versionCode = context.getPackageManager()
+                    .getPackageInfo(TARGET_PACKAGE, 0).versionCode;
+            if (versionCode < 100511012) return "swipe_1_5_10.dex";
+        } catch (Throwable ignored) {
+        }
+        return "swipe.dex";
+    }
+
     private static File extractRuntimeDex(Context context) throws Exception {
         String runtimeAsset = runtimeAssetName(context);
         InputStream in = RuntimeBootstrap.class.getClassLoader().getResourceAsStream(runtimeAsset);
@@ -208,7 +229,7 @@ public final class RuntimeBootstrap {
             while ((n = source.read(chunk)) > 0) buffer.write(chunk, 0, n);
             bytes = buffer.toByteArray();
         }
-        if (bytes.length < 100000) throw new IllegalStateException("bundled swipe.dex is truncated");
+        if (bytes.length < 100000) throw new IllegalStateException("bundled " + runtimeAsset + " is truncated");
         CRC32 crc = new CRC32();
         crc.update(bytes);
         // Content-addressed cache: every rebuilt runtime dex gets a new file
@@ -233,17 +254,6 @@ public final class RuntimeBootstrap {
         }
         out.setReadOnly();
         return out;
-    }
-
-    /** 1.5.10 uses the 2.1.24 runtime (old obfuscated names); 1.5.11 uses swipe.dex. */
-    private static String runtimeAssetName(Context context) {
-        try {
-            int versionCode = context.getPackageManager()
-                    .getPackageInfo(TARGET_PACKAGE, 0).versionCode;
-            if (versionCode < 100511012) return "swipe_1_5_10.dex";
-        } catch (Throwable ignored) {
-        }
-        return "swipe.dex";
     }
 
     private static void resolveRuntime() throws Exception {

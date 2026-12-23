@@ -1,4 +1,4 @@
-# 豆包下滑手势 · 独立 LSPosed 模块 2.1.29
+# 豆包下滑手势 · 独立 LSPosed 模块 2.1.30
 
 面向官方豆包输入法 1.5.10 / 1.5.11 的独立 LSPosed 模块，包名 `work.doubao.gesture`。不修改官方 APK，不依赖修改版输入法的 `libdbi.so` / `liblsplant.so`。
 
@@ -17,6 +17,42 @@
 4. 打开「豆包下滑手势」，进入设置页配置按键。
 
 最新版下载见 [Releases](https://github.com/screaminrain/doubao-gesture-lsp/releases)。
+
+## 构建（Java 源码）
+
+本项目 1.5.11+ 的 `swipe.*` 运行时已全部改为 Java 源码，
+位于 `app/src/main/java/swipe/`（41 个源文件，其中 `NativeManager.java`
+是模块侧 shim）。Gradle 的
+`compileSwipeJava` / `dexSwipeClasses` 任务会把它编译成独立的
+`swipe.dex` 资源，运行时通过原版 `DexClassLoader` 加载；该 dex 是构建产物，
+不提交到源码目录。
+
+- `app/src/main/java/work/doubao/gesture/runtime/RuntimeBootstrap.java` 的
+  `createSwipeLoader()` 在 1.5.11+ 从 APK 资源释放 `swipe.dex`，再用
+  `DexClassLoader` 加载，父加载器为 `DualClassLoader`。`swipe.NativeManager`
+  是模块 `Bridge` 的 shim，保留在模块 `classes.dex`，由模块类加载器提供。
+- `app/src/main/resources/swipe_1_5_10.dex` 仅保留给豆包输入法 1.5.10 的
+  旧版兼容回退（`versionCode < 100511012`），1.5.11+ 不会加载它。
+- `app/libs/host/` 下的 4 个宿主 jar 只用于编译（`compileOnly`），
+  不会打进模块 APK。它们是从官方豆包输入法 1.5.11 APK 提取的类编译桩，
+  属于宿主专有代码，**不随本仓库分发**；从源码自行构建前，请将官方 APK 的
+  `classes*.dex` 用 dex2jar（`d2j-dex2jar`）转换为 jar 后放入 `app/libs/host/`
+  （`classes.jar`、`classes2.jar`、`classes3.jar`、`classes4.jar`）。
+
+构建命令（Windows）：
+
+```bat
+set JAVA_HOME=D:\tools\jdk\jdk-21.0.13.1+2
+set PATH=%JAVA_HOME%\bin;%PATH%
+D:\tools\gradle\gradle-9.3.0\bin\gradle.bat -p . :app:testDebugUnitTest :app:assembleRelease --no-daemon --console=plain
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\sign-release.ps1
+```
+
+也可以直接执行 `powershell -NoProfile -ExecutionPolicy Bypass -File tools\rebuild.ps1`
+一次完成单元测试、Release 构建、签名与 `apksigner` / `zipalign` 校验。
+
+仓库不再包含 smali 运行时源码与旧的 dex 重汇编脚本；所有 1.5.11+ 运行时修改都在
+`app/src/main/java/swipe/` 的 Java 源码中完成。
 
 ## 横屏 9 键数字全宽
 

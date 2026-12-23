@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.jar binary
+*.apk binary
+*.dex binary
+*.so binary
+*.jks binary
+*.png binary
+*.jpg binary
