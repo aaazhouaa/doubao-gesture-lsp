@@ -1,4 +1,4 @@
-# 豆包下滑手势 · 独立 LSPosed 模块 2.1.30
+# 豆包下滑手势 · 独立 LSPosed 模块 2.1.31
 
 面向官方豆包输入法 1.5.10 / 1.5.11 的独立 LSPosed 模块，包名 `work.doubao.gesture`。不修改官方 APK，不依赖修改版输入法的 `libdbi.so` / `liblsplant.so`。
 

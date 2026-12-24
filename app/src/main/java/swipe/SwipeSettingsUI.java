@@ -41,8 +41,6 @@ import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.Spinner;
 import android.widget.SpinnerAdapter;
-import android.widget.TableLayout;
-import android.widget.TableRow;
 import android.widget.TextView;
 import android.widget.Toast;
 import com.bytedance.android.input.basic.IAppGlobals;
@@ -3005,60 +3003,62 @@ public class SwipeSettingsUI {
         AppLaunchSettings.release();
     }
 
-    private static void create26KeyRow(TableLayout tableLayout, Context context, String str, float f) {
-        TableRow tableRow = new TableRow(context);
+    private static int dp(Context context, float value) {
+        return Math.round(value * context.getResources().getDisplayMetrics().density);
+    }
+
+    private static LinearLayout createKeyRow(Context context) {
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(16);
+        row.setBaselineAligned(false);
+        row.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
+        return row;
+    }
+
+    private static void addRowSpacer(LinearLayout row, Context context, float weight) {
+        View spacer = new View(context);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, 1, weight);
+        spacer.setLayoutParams(lp);
+        row.addView(spacer);
+    }
+
+    private static void create26KeyRow(LinearLayout container, Context context, String str, float f) {
+        LinearLayout row = createKeyRow(context);
         if (f > 0.0f) {
-            View view = new View(context);
-            TableRow.LayoutParams layoutParams = new TableRow.LayoutParams(0, -2);
-            layoutParams.weight = f;
-            view.setLayoutParams(layoutParams);
-            tableRow.addView(view);
+            addRowSpacer(row, context, f);
         }
         int length = str.length();
         for (int i = 0; i < length; i++) {
-            tableRow.addView(createKeyButton(context, str.charAt(i)));
+            row.addView(createKeyButton(context, str.charAt(i)));
         }
         if (f > 0.0f) {
-            View view2 = new View(context);
-            TableRow.LayoutParams layoutParams2 = new TableRow.LayoutParams(0, -2);
-            layoutParams2.weight = f;
-            view2.setLayoutParams(layoutParams2);
-            tableRow.addView(view2);
+            addRowSpacer(row, context, f);
         }
-        tableLayout.addView(tableRow);
+        container.addView(row);
     }
 
     private static void create26KeySettings(LinearLayout linearLayout, Context context) {
         LinearLayout linearLayoutCreateCollapsibleSection = createCollapsibleSection(linearLayout, context, "26键下滑");
-        TableLayout tableLayout = new TableLayout(context);
-        tableLayout.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
-        create26KeyRow(tableLayout, context, "QWERTYUIOP", 0.0f);
-        create26KeyRow(tableLayout, context, "ASDFGHJKL", 0.5f);
-        create26KeyRow(tableLayout, context, "ZXCVBNM", 1.5f);
-        linearLayoutCreateCollapsibleSection.addView(tableLayout);
+        LinearLayout keyboardRows = new LinearLayout(context);
+        keyboardRows.setOrientation(LinearLayout.VERTICAL);
+        keyboardRows.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
+        create26KeyRow(keyboardRows, context, "QWERTYUIOP", 0.0f);
+        create26KeyRow(keyboardRows, context, "ASDFGHJKL", 0.5f);
+        create26KeyRow(keyboardRows, context, "ZXCVBNM", 1.5f);
+        linearLayoutCreateCollapsibleSection.addView(keyboardRows);
     }
 
     private static void create9KeySettings(LinearLayout linearLayout, Context context) {
         LinearLayout linearLayoutCreateCollapsibleSection = createCollapsibleSection(linearLayout, context, "9键上滑/下滑");
         createKeyboardGrid(linearLayoutCreateCollapsibleSection, context, 3);
-        TableLayout tableLayout = new TableLayout(context);
-        tableLayout.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
-        TableRow tableRow = new TableRow(context);
-        View view = new View(context);
-        TableRow.LayoutParams layoutParams = new TableRow.LayoutParams(0, -2);
-        layoutParams.weight = 0.5f;
-        view.setLayoutParams(layoutParams);
-        tableRow.addView(view);
+        LinearLayout spaceRow = createKeyRow(context);
+        addRowSpacer(spaceRow, context, 0.5f);
         View viewCreateKeyButton = createKeyButton(context, 48);
-        tableRow.addView(viewCreateKeyButton);
-        ((TableRow.LayoutParams) viewCreateKeyButton.getLayoutParams()).weight = 2.0f;
-        View view2 = new View(context);
-        TableRow.LayoutParams layoutParams2 = new TableRow.LayoutParams(0, -2);
-        layoutParams2.weight = 0.5f;
-        view2.setLayoutParams(layoutParams2);
-        tableRow.addView(view2);
-        tableLayout.addView(tableRow);
-        linearLayoutCreateCollapsibleSection.addView(tableLayout);
+        ((LinearLayout.LayoutParams) viewCreateKeyButton.getLayoutParams()).weight = 2.0f;
+        spaceRow.addView(viewCreateKeyButton);
+        addRowSpacer(spaceRow, context, 0.5f);
+        linearLayoutCreateCollapsibleSection.addView(spaceRow);
     }
 
     private static void createBlurSettings(LinearLayout linearLayout, Context context) {
@@ -3345,15 +3345,17 @@ public class SwipeSettingsUI {
         materialCardView.setCardElevation(2.0f);
         materialCardView.setClickable(true);
         materialCardView.setFocusable(true);
-        TableRow.LayoutParams layoutParams = new TableRow.LayoutParams(0, -2);
+        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(0, -2);
         layoutParams.weight = 1.0f;
-        layoutParams.setMargins(3, 3, 3, 3);
+        int margin = dp(context, 1.5f);
+        layoutParams.setMargins(margin, dp(context, 2), margin, dp(context, 2));
         materialCardView.setLayoutParams(layoutParams);
         LinearLayout linearLayout = new LinearLayout(context);
         linearLayout.setOrientation(1);
         linearLayout.setGravity(17);
-        linearLayout.setPadding(16, 16, 16, 16);
+        linearLayout.setPadding(dp(context, 2), dp(context, 8), dp(context, 2), dp(context, 8));
         TextView textView = new TextView(context);
+        textView.setSingleLine(true);
         String configValue = SwipeManager.getConfigValue("swipe_symbol_" + i);
         if (configValue.equals("none")) {
             String configValue2 = SwipeManager.getConfigValue("swipe_symbol_display_" + i);
@@ -3367,10 +3369,14 @@ public class SwipeSettingsUI {
         }
         textView.setTextSize(12.0f);
         textView.setGravity(17);
+        LinearLayout.LayoutParams symbolLp = new LinearLayout.LayoutParams(-1, -2);
+        symbolLp.setMargins(0, dp(context, 2), 0, 0);
+        textView.setLayoutParams(symbolLp);
         linearLayout.addView(textView);
         TextView textView2 = new TextView(context);
         textView2.setText((i < 49 || i > 57) ? i == 48 ? "SPACE" : Character.toString((char) i) : get9KeyDisplayName(i));
-        textView2.setTextSize(16.0f);
+        textView2.setSingleLine(true);
+        textView2.setTextSize(i == 48 ? 13.0f : 16.0f);
         textView2.setGravity(17);
         linearLayout.addView(textView2);
         TextView textView3 = new TextView(context);
@@ -3394,8 +3400,10 @@ public class SwipeSettingsUI {
                 textView3.setText(configValue5);
             }
         }
-        textView3.setTextSize(12.0f);
+        textView3.setMaxLines(2);
+        textView3.setTextSize(11.0f);
         textView3.setGravity(17);
+        textView3.setPadding(0, dp(context, 2), 0, 0);
         linearLayout.addView(textView3);
         materialCardView.setOnClickListener(new KeyConfigClick(context, i, textView3, textView));
         materialCardView.addView(linearLayout);
@@ -3412,24 +3420,25 @@ public class SwipeSettingsUI {
             i2 = 65;
             i3 = 26;
         }
-        TableLayout tableLayout = new TableLayout(context);
-        tableLayout.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
-        TableRow tableRow = new TableRow(context);
+        LinearLayout grid = new LinearLayout(context);
+        grid.setOrientation(LinearLayout.VERTICAL);
+        grid.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout row = createKeyRow(context);
         int i4 = 0;
         for (int i5 = 0; i5 < i3; i5++) {
-            tableRow.addView(createKeyButton(context, i2));
+            row.addView(createKeyButton(context, i2));
             i4++;
             if (i4 >= i) {
-                tableLayout.addView(tableRow);
-                tableRow = new TableRow(context);
+                grid.addView(row);
+                row = createKeyRow(context);
                 i4 = 0;
             }
             i2++;
         }
-        if (tableRow.getChildCount() > 0) {
-            tableLayout.addView(tableRow);
+        if (row.getChildCount() > 0) {
+            grid.addView(row);
         }
-        linearLayout.addView(tableLayout);
+        linearLayout.addView(grid);
     }
 
     private static void createLogoEditorRow(LinearLayout linearLayout, Context context, String str) {
@@ -3502,13 +3511,13 @@ public class SwipeSettingsUI {
         scrollView.setFillViewport(true);
         LinearLayout linearLayout = new LinearLayout(activity);
         linearLayout.setOrientation(1);
-        linearLayout.setPadding(20, 20, 20, 20);
+        linearLayout.setPadding(dp(activity, 8), dp(activity, 8), dp(activity, 8), dp(activity, 8));
         create9KeySettings(linearLayout, activity);
         create26KeySettings(linearLayout, activity);
         createSwipeLabelSettings(linearLayout, activity);
         createExtraSettings(linearLayout, activity);
         SettingsAugment.addBackupSection(linearLayout, activity);
-        scrollView.addView(linearLayout);
+        scrollView.addView(linearLayout, new ScrollView.LayoutParams(-1, -2));
         activity.setContentView(scrollView);
     }
 

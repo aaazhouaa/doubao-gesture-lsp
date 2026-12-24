@@ -12,8 +12,12 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TableLayout;
+import android.widget.TableRow;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -65,6 +69,7 @@ public final class SettingsAugment {
     public static void addBackupSection(LinearLayout parent, Activity activity) {
         try {
             Context context = activity;
+            repairScrollContainer(parent, context);
             // The donor screen had a tall disclaimer at the top. After it was
             // removed, the first collapsible row sat underneath the status bar
             // / cutout and its touches were intercepted by the system bar.
@@ -128,6 +133,52 @@ public final class SettingsAugment {
             UpdateChecker.addSection(parent, activity);
         } catch (Throwable error) {
             Bridge.logError("add backup section", error);
+        }
+    }
+
+    /**
+     * Legacy 1.5.10 runtime still uses TableRow spacer views with height=WRAP_CONTENT
+     * and non-zero weight, which lets LinearLayout's vertical weight pass stretch the
+     * spacer to fill the viewport and push the third key row and later cards off-screen.
+     * Give those spacers a 1px fixed height while keeping their horizontal weight.
+     */
+    private static void repairScrollContainer(LinearLayout parent, Context context) {
+        try {
+            ViewParent parentView = parent.getParent();
+            if (parentView instanceof ScrollView) {
+                parent.setLayoutParams(new ScrollView.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            }
+            for (int i = 0; i < parent.getChildCount(); i++) {
+                repairTableRows(parent.getChildAt(i), context);
+            }
+        } catch (Throwable error) {
+            Bridge.logError("repair settings scroll container", error);
+        }
+    }
+
+    private static void repairTableRows(View view, Context context) {
+        if (!(view instanceof ViewGroup)) return;
+        ViewGroup group = (ViewGroup) view;
+        if (view instanceof TableLayout) {
+            for (int r = 0; r < group.getChildCount(); r++) {
+                View rowView = group.getChildAt(r);
+                if (!(rowView instanceof TableRow)) continue;
+                TableRow row = (TableRow) rowView;
+                for (int c = 0; c < row.getChildCount(); c++) {
+                    View cell = row.getChildAt(c);
+                    ViewGroup.LayoutParams raw = cell.getLayoutParams();
+                    if (raw instanceof TableRow.LayoutParams
+                            && raw.width == 0 && ((TableRow.LayoutParams) raw).weight > 0f
+                            && !(cell instanceof TextView) && !(cell instanceof Button)) {
+                        ViewGroup.LayoutParams lp = new TableRow.LayoutParams(0, Math.max(1, Math.round(context.getResources().getDisplayMetrics().density)), ((TableRow.LayoutParams) raw).weight);
+                        cell.setLayoutParams(lp);
+                    }
+                }
+            }
+        }
+        for (int i = 0; i < group.getChildCount(); i++) {
+            repairTableRows(group.getChildAt(i), context);
         }
     }
 
