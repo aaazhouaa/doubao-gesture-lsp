@@ -483,7 +483,6 @@ public class SwipeManager {
     }
 
     public static void loadConfigToMemory() throws NumberFormatException {
-        int i;
         keyCache.clear();
         SharedPreferences swipePreferences = getSwipePreferences();
         if (swipePreferences.getString("initialized", "false").equals("false")) {
@@ -497,13 +496,9 @@ public class SwipeManager {
             editorEdit.putString("initialized", "true");
             editorEdit.commit();
         }
-        nmSetEnglishSingleCharMode(swipePreferences.getString("english_single_char_mode", "false").equals("true"));
-        try {
-            i = Integer.parseInt(swipePreferences.getString("clipboard_count_limit", "2000"));
-        } catch (Exception e) {
-            i = 500;
+        if (swipePreferences.contains("english_single_char_mode")) {
+            swipePreferences.edit().remove("english_single_char_mode").apply();
         }
-        nmSetClipboardCountLimit(i);
         for (Map.Entry<String, ?> entry : swipePreferences.getAll().entrySet()) {
             Object value = entry.getValue();
             if (value instanceof String) {
@@ -536,12 +531,6 @@ public class SwipeManager {
         }
     }
 
-    private static void nmSetClipboardCountLimit(int i) {
-        if (nmReady()) {
-            NativeManager.setClipboardCountLimit(i);
-        }
-    }
-
     private static void nmSetColorOverride(String str, int i, int i2) {
         if (nmReady()) {
             NativeManager.setColorOverride(str, i, i2);
@@ -551,12 +540,6 @@ public class SwipeManager {
     private static void nmSetConfigCache(String str, String str2) {
         if (nmReady()) {
             NativeManager.setConfigCache(str, str2);
-        }
-    }
-
-    private static void nmSetEnglishSingleCharMode(boolean z) {
-        if (nmReady()) {
-            NativeManager.setEnglishSingleCharMode(z);
         }
     }
 
@@ -631,7 +614,6 @@ public class SwipeManager {
     }
 
     public static void saveSwipeConfig(String str, String str2) throws NumberFormatException {
-        int i;
         if (str2.isEmpty()) {
             str2 = "none";
         }
@@ -642,17 +624,6 @@ public class SwipeManager {
             editorEdit.putString(str, str2);
         }
         editorEdit.apply();
-        if (str.equals("english_single_char_mode")) {
-            nmSetEnglishSingleCharMode(str2.equals("true"));
-        }
-        if (str.equals("clipboard_count_limit")) {
-            try {
-                i = Integer.parseInt(str2);
-            } catch (Exception e) {
-                i = 500;
-            }
-            nmSetClipboardCountLimit(i);
-        }
         updateCache(str, str2);
         if (str.startsWith("ime_key_")) {
             parseHandwritingColorConfig();

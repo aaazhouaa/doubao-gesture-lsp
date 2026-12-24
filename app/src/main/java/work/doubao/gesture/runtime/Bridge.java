@@ -43,8 +43,6 @@ public final class Bridge {
 
     private static volatile int currentKeycode;
     private static volatile boolean swipeInProgress;
-    private static volatile boolean englishSingleCharMode;
-    private static volatile int clipboardCountLimit = 2000;
     private static volatile Context appContext;
     private static volatile Object cachedJni;
     private static volatile Method mGetKeyboardJni;
@@ -311,22 +309,6 @@ public final class Bridge {
 
     public static boolean isSwipeInProgress() {
         return swipeInProgress;
-    }
-
-    public static void setEnglishSingleCharMode(boolean value) {
-        englishSingleCharMode = value;
-    }
-
-    public static boolean englishSingleCharMode() {
-        return englishSingleCharMode;
-    }
-
-    public static void setClipboardCountLimit(int value) {
-        clipboardCountLimit = value > 0 ? value : 2000;
-    }
-
-    public static int clipboardCountLimit() {
-        return clipboardCountLimit;
     }
 
     public static void putConfig(String key, String value) {

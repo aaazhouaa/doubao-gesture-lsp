@@ -139,43 +139,56 @@ public class ThemeManager {
         if (SwipeManager.getConfigValue("common_phrase_auto_close").equals("true") && (commonPhraseView = commonPhraseItemAdapter.b) != null) {
             ClipboardCommonPhraseContainer parent = (ClipboardCommonPhraseContainer) commonPhraseView.getParent();
             if ((parent instanceof ClipboardCommonPhraseContainer) && (inputViewRoot = parent.a) != null) {
-                LSHook.ivrShowClipboardHistory(inputViewRoot, false);
+                hideCommonPhraseContainer(inputViewRoot);
             }
         }
     }
 
-    private static String currentOwner(CommonPhraseItemAdapter commonPhraseItemAdapter) {
-        Object objInvoke = null;
+    public static void closeCommonPhrasePanelByRoot(InputViewRoot inputViewRoot) {
+        if ("true".equals(SwipeManager.getConfigValue("common_phrase_auto_close"))
+                && inputViewRoot != null) {
+            hideCommonPhraseContainer(inputViewRoot);
+        }
+    }
+
+    private static void hideCommonPhraseContainer(InputViewRoot inputViewRoot) {
         try {
-            Method declaredMethod = Class.forName("com.bytedance.android.input.keyboard.commonphrase.f$b").getDeclaredMethod("a", new Class[0]);
-            declaredMethod.setAccessible(true);
-            objInvoke = declaredMethod.invoke(null, new Object[0]);
+            Object container = LSHook.getAppField(inputViewRoot, "e1");
+            if (container instanceof ClipboardCommonPhraseContainer
+                    && ((View) container).getVisibility() != View.VISIBLE) {
+                return;
+            }
+            // 1.5.11: N0(show=false, type=0, animate=false, callback) is the host's
+            // own close path for the shared ClipboardCommonPhraseContainer.
+            Object callback = null;
+            for (Method m : inputViewRoot.getClass().getMethods()) {
+                Class<?>[] types = m.getParameterTypes();
+                if (m.getName().equals("N0") && types.length == 4
+                        && types[0] == boolean.class && types[1] == int.class
+                        && types[2] == boolean.class) {
+                    if (callback == null) {
+                        for (String name : new String[]{
+                                "com.bytedance.android.input.keyboard.areacontrol.v2",
+                                "com.bytedance.android.input.keyboard.areacontrol.u2"}) {
+                            try {
+                                Class<?> cbCls = Class.forName(name);
+                                if (types[3].isAssignableFrom(cbCls)) {
+                                    callback = cbCls.getConstructor(inputViewRoot.getClass(), boolean.class)
+                                            .newInstance(inputViewRoot, Boolean.FALSE);
+                                    break;
+                                }
+                            } catch (Throwable ignored) {
+                            }
+                        }
+                    }
+                    if (callback == null) return;
+                    m.invoke(inputViewRoot, Boolean.FALSE, Integer.valueOf(0), Boolean.FALSE, callback);
+                    return;
+                }
+            }
         } catch (Throwable th) {
-            Log.w("ThemeManager", "[cp.top] 取 owner 失败", th);
+            Log.e("ThemeManager", "[cp.close] 关闭常用语面板失败", th);
         }
-        if (objInvoke == null) {
-            Log.w("ThemeManager", "[cp.top] f$b.a() 返回 null");
-            return null;
-        }
-        Object objInvoke2;
-        try {
-            Method declaredMethod2 = objInvoke.getClass().getDeclaredMethod("r", new Class[0]);
-            declaredMethod2.setAccessible(true);
-            objInvoke2 = declaredMethod2.invoke(objInvoke, new Object[0]);
-        } catch (Throwable th) {
-            Log.w("ThemeManager", "[cp.top] f.r() 调用失败", th);
-            return null;
-        }
-        if (objInvoke2 == null) {
-            Log.w("ThemeManager", "[cp.top] f.r() 返回 null");
-            return null;
-        }
-        Object appField = LSHook.getAppField(objInvoke2, "a");
-        if ((appField instanceof String) && !((String) appField).isEmpty()) {
-            return (String) appField;
-        }
-        Log.w("ThemeManager", "[cp.top] l1$a.a 不是非空 String: " + appField);
-        return null;
     }
 
     public static void drawSwipeLabel(KeyboardView keyboardView, String str, Rect rect) throws NumberFormatException {
@@ -724,97 +737,82 @@ public class ThemeManager {
                 }
                 Object appField2 = LSHook.getAppField(appField, "a");
                 Object appField3 = LSHook.getAppField(appField, "b");
-                if ((appField2 instanceof String) && (appField3 instanceof String)) {
-                    String str = (String) appField2;
-                    String str2 = (String) appField3;
-                    if (!str.isEmpty() && !str2.isEmpty()) {
-                        if (!NativeManager.clipEngineDelete(str)) {
-                            Log.e("ThemeManager", "[clip.top] 删除失败 id=" + str);
-                            return;
-                        }
-                        if (NativeManager.clipEngineInsert(str2) != null) {
-                            Log.i("ThemeManager", "[clip.top] 已置顶（删除+重插）len=" + str2.length());
-                        }
-                        refreshClipboardList(clipboardHistoryItemAdapter, str);
+                if (!(appField3 instanceof String)) {
+                    return;
+                }
+                String oldId = appField2 instanceof String ? (String) appField2 : "";
+                String text = (String) appField3;
+                if (text.isEmpty()) {
+                    return;
+                }
+                if (!oldId.isEmpty()) {
+                    NativeManager.clipEngineDelete(oldId);
+                }
+                String newId = NativeManager.clipEngineInsert(text);
+                if (newId == null) {
+                    // Owner-scoped clipboard engines may reject the global
+                    // insert; retry with the panel's default owner if present.
+                    Object owner = LSHook.getAppField(appField, "f");
+                    if (owner instanceof String && !((String) owner).isEmpty()) {
+                        newId = clipEngineInsertForOwner(text, (String) owner);
                     }
                 }
+                if (newId == null) {
+                    Log.e("ThemeManager", "[clip.top] 重插剪贴板失败，恢复原条目 id=" + oldId);
+                    if (!oldId.isEmpty()) {
+                        NativeManager.clipEngineInsert(text);
+                    }
+                    refreshClipboardList(clipboardHistoryItemAdapter, text);
+                    return;
+                }
+                Log.i("ThemeManager", "[clip.top] 已置顶（删除+重插）newId=" + newId + " len=" + text.length());
+                final String matchText = text;
+                final ClipboardHistoryItemAdapter adapter = clipboardHistoryItemAdapter;
+                itemHolder.itemView.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        refreshClipboardList(adapter, matchText);
+                    }
+                });
+                refreshClipboardList(clipboardHistoryItemAdapter, text);
             } catch (Throwable th) {
                 Log.e("ThemeManager", "[clip.top] 置顶失败", th);
             }
         }
     }
 
-    public static void moveCommonPhraseToTop(CommonPhraseItemAdapter.ItemHolder itemHolder, CommonPhraseItemAdapter commonPhraseItemAdapter) {
-        if (!SwipeManager.getConfigValue("common_phrase_move_to_top").equals("true")) {
-            return;
-        }
+    private static String clipEngineInsertForOwner(String text, String owner) {
+        Object jni = LSHook.callAppStaticR("com.bytedance.android.doubaoime.KeyboardJni", "getKeyboardJni");
+        if (jni == null) return null;
         try {
-            String phrase = null;
-            String input = null;
-            int position = itemHolder.getAdapterPosition();
-            if (position >= 0) {
-                Object listObj = LSHook.getAppField(commonPhraseItemAdapter, "a");
-                if (listObj instanceof List) {
-                    List list = (List) listObj;
-                    if (position < list.size()) {
-                        Object item = list.get(position);
-                        if (item != null) {
-                            Object phraseField = LSHook.getAppField(item, "b");
-                            Object inputField = LSHook.getAppField(item, "a");
-                            if ((phraseField instanceof String) && (inputField instanceof String)) {
-                                phrase = (String) phraseField;
-                                input = (String) inputField;
-                            }
-                        }
-                    }
-                }
-            }
-            if (phrase == null || input == null) {
-                Object holder = LSHook.getAppField(itemHolder, "i");
-                if (holder == null) {
-                    return;
-                }
-                Object inputField = LSHook.getAppField(holder, "b");
-                Object phraseField = LSHook.getAppField(holder, "c");
-                if (!(inputField instanceof String) || !(phraseField instanceof String)) {
-                    return;
-                }
-                input = (String) inputField;
-                phrase = (String) phraseField;
-                if (input.isEmpty() || phrase.isEmpty()) {
-                    Log.w("ThemeManager", "[cp.top] 该条只有 recordId，无法按词条置顶");
-                    return;
-                }
-            }
-            Object keyboardJni = LSHook.callAppStaticR("com.bytedance.android.doubaoime.KeyboardJni", "getKeyboardJni");
-            if (keyboardJni == null) {
-                return;
-            }
-            String recordId = recordIdOf(commonPhraseItemAdapter, phrase, input);
-            if (recordId == null) {
-                Log.w("ThemeManager", "[cp.top] 找不到该条的 recordId，放弃");
-                return;
-            }
-            boolean pinned = isPinned(commonPhraseItemAdapter, recordId);
-            String nextId = firstIdInGroup(commonPhraseItemAdapter, recordId, pinned);
-            if (nextId == null) {
-                Log.i("ThemeManager", "[cp.top] 同组内没有其它条目，跳过（pinned=" + pinned + "）");
-                return;
-            }
-            String owner = currentOwner(commonPhraseItemAdapter);
-            if (owner == null) {
-                Log.w("ThemeManager", "[cp.top] 拿不到 owner（adapter.b.a / 反射都失败），放弃");
-                return;
-            }
-            Object result = invokeInstance(keyboardJni, "moveCommonPhraseRecord", owner, recordId, Boolean.valueOf(pinned), "", nextId);
-            if (result instanceof Integer) {
-                Log.i("ThemeManager", "[cp.top] moveCommonPhraseRecord -> " + result + " (owner=" + owner + " moved=" + recordId + " next=" + nextId + " pinned=" + pinned + " input=" + input + " phrase=" + phrase + ")");
-            }
-            invokeInstance(keyboardJni, "saveCommonPhraseToDict", new Object[0]);
-            refreshCommonPhraseList(commonPhraseItemAdapter, phrase, input);
-        } catch (Throwable th) {
-            Log.e("ThemeManager", "[cp.top] 置顶失败", th);
+            Method m = jni.getClass().getMethod("insertClipboardHistoryForOwner", String.class, String.class);
+            Object r = m.invoke(jni, text, owner);
+            return r instanceof String ? (String) r : null;
+        } catch (Throwable t) {
+            return null;
         }
+    }
+
+    private static boolean reloadClipboardListView(View root, int depth) {
+        if (root == null || depth > 6) return false;
+        if (root.getClass().getName().contains("ClipboardHistoryListView")) {
+            try {
+                Method reload = root.getClass().getMethod("d", int.class, boolean.class);
+                reload.invoke(root, 50, true);
+                return true;
+            } catch (Throwable ignored) {
+            }
+        }
+        if (root instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View child = group.getChildAt(i);
+                if (child instanceof View && reloadClipboardListView(child, depth + 1)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     public static void playTouchEffect(View view, int i, int i2) throws NumberFormatException {
@@ -1049,34 +1047,34 @@ public class ThemeManager {
             return;
         }
         try {
-            Object appField = LSHook.getAppField(clipboardHistoryItemAdapter, "a");
-            if (!(appField instanceof List)) {
-                Log.w("ThemeManager", "[clip.top] 拿不到 adapter.a，跳过界面刷新");
-                return;
+            // Ask the panel's list view to reload page 1 from the engine; it
+            // updates the shared list and notifies the adapter asynchronously.
+            Object view = LSHook.getAppField(clipboardHistoryItemAdapter, "b");
+            if (view instanceof View) {
+                if (reloadClipboardListView((View) view, 0)) {
+                    return;
+                }
             }
+            Object appField = LSHook.getAppField(clipboardHistoryItemAdapter, "a");
+            if (!(appField instanceof List)) return;
             List list = (List) appField;
-            int i = 0;
-            while (true) {
-                if (i >= list.size()) {
-                    i = -1;
+            int i = -1;
+            for (int k = 0; k < list.size(); k++) {
+                Object item = list.get(k);
+                if (item != null && str.equals(LSHook.getAppField(item, "b"))) {
+                    i = k;
                     break;
                 }
-                Object obj = list.get(i);
-                if (obj != null && str.equals(LSHook.getAppField(obj, "a"))) {
-                    break;
-                }
-                i++;
             }
             if (i < 0) {
-                Log.i("ThemeManager", "[clip.top] 当前页找不到该条，不刷新界面");
+                clipboardHistoryItemAdapter.notifyDataSetChanged();
                 return;
             }
-            if (i == 0) {
-                return;
+            if (i > 0) {
+                Object obj2 = list.get(i);
+                list.remove(i);
+                list.add(0, obj2);
             }
-            Object obj2 = list.get(i);
-            list.remove(i);
-            list.add(0, obj2);
             clipboardHistoryItemAdapter.notifyDataSetChanged();
             Log.i("ThemeManager", "[clip.top] 已刷新列表（界面实时置顶）from=" + i);
         } catch (Throwable th) {

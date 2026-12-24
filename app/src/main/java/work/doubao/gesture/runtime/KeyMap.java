@@ -28,6 +28,14 @@ public final class KeyMap {
 
     public static void record(int kbdType, String text, Rect rect, int viewWidth, int viewHeight) {
         if (!isSupportedBoard(kbdType) || text == null || rect == null) return;
+        String trimmed = text.trim();
+        if (kbdType == 0 || kbdType == 2 || kbdType == 7) {
+            if (trimmed.length() == 1 && trimmed.charAt(0) >= 'A' && trimmed.charAt(0) <= 'Z') {
+                UPPER_CASE.put(kbdType, Boolean.TRUE);
+            } else if (trimmed.length() == 1 && trimmed.charAt(0) >= 'a' && trimmed.charAt(0) <= 'z') {
+                UPPER_CASE.put(kbdType, Boolean.FALSE);
+            }
+        }
         String normalized = normalizeCaption(text);
         if (!isMainCaption(kbdType, normalized)) return;
         int code = keycodeForText(normalized);
@@ -63,6 +71,13 @@ public final class KeyMap {
 
     public static void clear() {
         KEYS.clear();
+        UPPER_CASE.clear();
+    }
+
+    private static final Map<Integer, Boolean> UPPER_CASE = new ConcurrentHashMap<>();
+
+    public static boolean isUpperCase(int kbdType) {
+        return Boolean.TRUE.equals(UPPER_CASE.get(kbdType));
     }
 
     /** Returns the key whose main-caption rectangle owns the supplied point. */

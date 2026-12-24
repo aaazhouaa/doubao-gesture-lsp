@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $project = Split-Path -Parent $PSScriptRoot
-$version = '2.1.31'
+$version = '2.1.38'
 # AGP refuses non-ASCII project paths and Robolectric cannot execute tests
 # from them on this machine.  When launched from the Chinese desktop source
 # directory, mirror the sources to an ASCII build directory, run the real
@@ -8,7 +8,7 @@ $version = '2.1.31'
 if ($project -match '[^\x00-\x7F]') {
     $mirror = 'D:\DSH-gongzuo\DoubaoGestureLSP'
     Write-Host "Non-ASCII project path detected; building from ASCII mirror: $mirror"
-    robocopy $project $mirror /MIR /XD build .gradle dist __pycache__ keystore /XF local.properties /NFL /NDL /NJH /NJS /NP | Out-Null
+    robocopy $project $mirror /MIR /XD build .gradle dist __pycache__ /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { throw 'Failed to mirror sources to ASCII build directory' }
     & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $mirror 'tools\sign-release.ps1')
     if ($LASTEXITCODE -ne 0) { throw 'Release build failed in ASCII mirror' }
@@ -74,3 +74,4 @@ if ($LASTEXITCODE -ne 0) { throw 'APK verification failed' }
 & "$buildTools\zipalign.exe" -c -v 4 $signed
 if ($LASTEXITCODE -ne 0) { throw 'zipalign verification failed' }
 Get-FileHash -Algorithm SHA256 $signed
+

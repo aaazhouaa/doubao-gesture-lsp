@@ -1,7 +1,6 @@
 package swipe;
 
 import android.R;
-import android.content.ClipData;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
@@ -1130,18 +1129,6 @@ public final class LSHook {
         }
     }
 
-    private static String clipDataText(Object obj) {
-        CharSequence text;
-        if (!(obj instanceof ClipData)) {
-            return null;
-        }
-        ClipData clipData = (ClipData) obj;
-        if (clipData.getItemCount() > 0 && (text = clipData.getItemAt(IVRBG_ORIGINAL).getText()) != null) {
-            return text.toString();
-        }
-        return null;
-    }
-
     /* JADX INFO: Access modifiers changed from: private */
     public static void closeLookupIfOverlappingKeyboard() {
         Object appFieldResolved;
@@ -1692,15 +1679,12 @@ public final class LSHook {
         installInputViewHideTopBorderHook();
         installInputViewRootAttachBgHook();
         installEmojiLayoutRefreshBgHook();
-        installWordSegTruncateHook();
         installCreateTypeFaceHook();
         installHandwriteTextKeyFontHook();
         installEmojiToolbarIconsHook();
         installEmojiSendButtonHook();
-        installCommonPhraseItemClickHook();
         installClipboardItemTruncateHook();
         installClipboardLongTextFixHook();
-        installRemoteClipboardToHistoryHook();
         installCcpcToolbarInitHook();
         installHandwritingLookupClearBgHook();
         installToolboxBackClickHook();
@@ -1917,15 +1901,6 @@ public final class LSHook {
                 LSHook.lambda$installClipboardLongTextFixHook$0(objArr, decision);
             }
         }, null);
-    }
-
-    private static void installCommonPhraseItemClickHook() {
-        installResolved("common_phrase.item_click", Resolved.CP_ITEM_CLICK, Resolved.CP_ITEM_CLICK_PARAMS, null, new Action() { // from class: swipe.LSHook.41
-            @Override // swipe.LSHook.Action
-            public final void after(Object[] objArr) throws Throwable {
-                LSHook.lambda$installCommonPhraseItemClickHook$0(objArr);
-            }
-        });
     }
 
     private static void installCreateTypeFaceHook() {
@@ -2509,15 +2484,6 @@ public final class LSHook {
         startClipboardImport();
     }
 
-    private static void installRemoteClipboardToHistoryHook() {
-        installResolvedByArity("remote_clipboard.to_history", Resolved.REMOTE_CLIP_TO_HISTORY, IVRBG_VIDEO, new Before() { // from class: swipe.LSHook.122
-            @Override // swipe.LSHook.Before
-            public final void before(Object[] objArr, Decision decision) throws Throwable {
-                LSHook.lambda$installRemoteClipboardToHistoryHook$0(objArr, decision);
-            }
-        }, null);
-    }
-
     public static LSHook installResolved(String str, String str2, Class<?>[] clsArr, Before before, Action action) {
         String str3 = TARGET_OVERRIDES.get(str);
         String str4 = str3 != null ? str3 : str2;
@@ -2685,15 +2651,6 @@ public final class LSHook {
                 LSHook.lambda$installWordSegEnterHook$1(objArr);
             }
         });
-    }
-
-    private static void installWordSegTruncateHook() {
-        installResolved("word_seg.data_submit", Resolved.WORD_SEG_DATA_SUBMIT, Resolved.WORD_SEG_DATA_SUBMIT_PARAMS, new Before() { // from class: swipe.LSHook.18
-            @Override // swipe.LSHook.Before
-            public final void before(Object[] objArr, Decision decision) throws Throwable {
-                LSHook.lambda$installWordSegTruncateHook$0(objArr, decision);
-            }
-        }, null);
     }
 
     private static void installWordSegmentationBlurHook() {
@@ -3064,17 +3021,6 @@ public final class LSHook {
             Log.i(TAG, "[clip_fix] 跳过 p() 的 URL 正则（长且无点号），len=" + str.length());
             decision.set(null);
         }
-    }
-
-    static /* synthetic */ void lambda$installCommonPhraseItemClickHook$0(Object[] objArr) throws Throwable {
-        Object appFieldResolved = getAppFieldResolved(Resolved.CP_ITEM_CLICK_HOLDER_FIELD, objArr[IVRBG_ORIGINAL]);
-        Object appFieldResolved2 = getAppFieldResolved(Resolved.CP_ITEM_CLICK_ADAPTER_FIELD, objArr[IVRBG_ORIGINAL]);
-        if (appFieldResolved == null || appFieldResolved2 == null || !"com.bytedance.android.input.keyboard.commonphrase.CommonPhraseItemAdapter$ItemHolder".equals(appFieldResolved.getClass().getName())) {
-            return;
-        }
-        callAppStaticR(THEME, "moveCommonPhraseToTop", appFieldResolved, appFieldResolved2);
-        callAppStaticR(THEME, "closeCommonPhrasePanel", appFieldResolved2);
-        Log.i(TAG, "[common_phrase.item_click] 置顶 + 关面板");
     }
 
     static /* synthetic */ void lambda$installCreateTypeFaceHook$0(Object[] objArr, Decision decision) throws Throwable {
@@ -3881,52 +3827,6 @@ public final class LSHook {
         }
     }
 
-    static /* synthetic */ void lambda$installRemoteClipboardToHistoryHook$0(Object[] objArr, Decision decision) throws Throwable {
-        int identifier;
-        if ("true".equals(callAppStaticR(SWIPE_MANAGER, "getConfigValue", "remote_clipboard_to_history"))) {
-            boolean z = false;
-            String strClipDataText = clipDataText(objArr[IVRBG_ORIGINAL]);
-            if (strClipDataText == null || strClipDataText.trim().isEmpty()) {
-                return;
-            }
-            boolean z2 = true;
-            try {
-                Object objCallAppInstanceR = callAppInstanceR(getAppStaticFieldResolved(Resolved.IAPPGLOBALS_INSTANCE_FIELD), "getContext", new Object[IVRBG_ORIGINAL]);
-                try {
-                    identifier = ((Context) objCallAppInstanceR).getResources().getIdentifier("enable_clipboard_history", "string", "com.bytedance.android.doubaoime");
-                } catch (Throwable th) {
-                    identifier = IVRBG_ORIGINAL;
-                }
-                if (identifier == 0) {
-                    identifier = 2131821000;
-                }
-                Object objCallAppStaticR = callAppStaticR("com.bytedance.android.input.common.SettingsConfigNext", "d", callAppInstanceR(objCallAppInstanceR, "getString", Integer.valueOf(identifier)));
-                if (objCallAppStaticR instanceof Boolean) {
-                    if (((Boolean) objCallAppStaticR).booleanValue()) {
-                        z = true;
-                    }
-                }
-                z2 = z;
-            } catch (Throwable th2) {
-                Log.e(TAG, "[remote_clip] 读剪贴板历史开关失败，默认 true", th2);
-            }
-            if (!z2) {
-                Log.i(TAG, "[remote_clip] 剪贴板历史开关关着，不写入 len=" + strClipDataText.length());
-                return;
-            }
-            try {
-                String strClipEngineInsert = NativeManager.clipEngineInsert(strClipDataText);
-                if (strClipEngineInsert == null) {
-                    Log.w(TAG, "[remote_clip] 写入剪贴板历史返回 null（引擎未加载/超限）len=" + strClipDataText.length());
-                } else {
-                    Log.i(TAG, "[remote_clip] 已写入本机剪贴板历史 id=" + strClipEngineInsert + " len=" + strClipDataText.length());
-                }
-            } catch (Throwable th3) {
-                Log.e(TAG, "[remote_clip] 写入剪贴板历史失败", th3);
-            }
-        }
-    }
-
     static /* synthetic */ void lambda$installSegmentedBarSelectedBgHook$0(Object[] objArr) throws Throwable {
         Object appFieldResolved = getAppFieldResolved(Resolved.SEGBAR_SELECTED_VIEW_FIELD, objArr[IVRBG_ORIGINAL]);
         if (appFieldResolved instanceof View) {
@@ -4086,26 +3986,6 @@ public final class LSHook {
         setAppStaticField(THEME, "wordSegActive", Boolean.TRUE);
         callAppStaticR(KEYBOARD_JNI, "showToolbar", Boolean.FALSE);
         Log.i(TAG, "[word_seg.enter] 非候选栏入口（showFrom=" + objArr[IVRBG_WALLPAPER] + "）：隐藏键盘/工具栏 + 置 wordSegActive");
-    }
-
-    static /* synthetic */ void lambda$installWordSegTruncateHook$0(Object[] objArr, Decision decision) throws Throwable {
-        int i = 5000;
-        if (objArr[IVRBG_CLEAR] instanceof String) {
-            Object objCallAppStaticR = callAppStaticR(SWIPE_MANAGER, "getConfigValue", "word_seg_limit");
-            if (objCallAppStaticR instanceof String) {
-                try {
-                    i = Integer.parseInt((String) objCallAppStaticR);
-                } catch (NumberFormatException e) {
-                }
-            } else {
-                i = 5000;
-            }
-            String str = (String) objArr[IVRBG_CLEAR];
-            if (i <= 0 || str.length() <= i) {
-                return;
-            }
-            objArr[IVRBG_CLEAR] = str.substring(IVRBG_ORIGINAL, i);
-        }
     }
 
     static /* synthetic */ void lambda$installWordSegmentationBlurHook$0(Object[] objArr) throws Throwable {

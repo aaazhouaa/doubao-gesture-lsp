@@ -14,6 +14,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TableLayout;
@@ -74,9 +75,12 @@ public final class SettingsAugment {
             // removed, the first collapsible row sat underneath the status bar
             // / cutout and its touches were intercepted by the system bar.
             // Move the retained content below the inset with a visual gap.
-            parent.setPadding(dp(context, 16), statusBarHeight(context) + dp(context, 48),
+            parent.setPadding(dp(context, 16), statusBarHeight(context) + dp(context, 12),
                     dp(context, 16), dp(context, 20));
             tuneTopSections(parent, context);
+            addTestInputCard(parent, context);
+            // Flexible spacer between the 4 top sections and the bottom cards
+            // so "备份与恢复" and "检测更新" stay anchored to the bottom.
             View spacer = new View(context);
             parent.addView(spacer, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -136,6 +140,43 @@ public final class SettingsAugment {
         }
     }
 
+    /** Test field at the top so keyboard gestures can be tried without leaving settings. */
+    private static void addTestInputCard(LinearLayout parent, Context context) {
+        LinearLayout card = new LinearLayout(context);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(context, 16), dp(context, 14), dp(context, 16), dp(context, 14));
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(Color.WHITE);
+        background.setCornerRadius(dp(context, 12));
+        card.setBackground(background);
+        card.setElevation(dp(context, 1));
+        LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cardLp.setMargins(dp(context, 10), 0, dp(context, 10), dp(context, 8));
+        parent.addView(card, 0, cardLp);
+
+        TextView title = new TextView(context);
+        title.setText("测试输入框");
+        title.setTextColor(Color.rgb(32, 36, 43));
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        card.addView(title);
+
+        EditText input = new EditText(context);
+        input.setHint("点这里唤起键盘，测试下滑 / 滑选 / 上滑符号");
+        input.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        input.setSingleLine(true);
+        input.setPadding(dp(context, 12), dp(context, 10), dp(context, 12), dp(context, 10));
+        GradientDrawable fieldBg = new GradientDrawable();
+        fieldBg.setColor(Color.rgb(244, 247, 252));
+        fieldBg.setCornerRadius(dp(context, 10));
+        input.setBackground(fieldBg);
+        LinearLayout.LayoutParams inputLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        inputLp.topMargin = dp(context, 10);
+        card.addView(input, inputLp);
+    }
+
     /**
      * Legacy 1.5.10 runtime still uses TableRow spacer views with height=WRAP_CONTENT
      * and non-zero weight, which lets LinearLayout's vertical weight pass stretch the
@@ -185,19 +226,33 @@ public final class SettingsAugment {
     /** 2.1.23: shrink the four top collapsible bars and move them toward the centre. */
     private static void tuneTopSections(LinearLayout parent, Context context) {
         try {
-            int count = parent.getChildCount();
-            for (int i = 0; i < count; i++) {
-                View child = parent.getChildAt(i);
-                ViewGroup.LayoutParams raw = child.getLayoutParams();
-                if (raw instanceof LinearLayout.LayoutParams) {
-                    LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) raw;
+            // createSettingsUI adds 4 collapsible sections, each contributing two
+            // children: the header MaterialCardView and its collapsible body LinearLayout.
+            int sectionCount = Math.min(4, parent.getChildCount() / 2);
+            for (int s = 0; s < sectionCount; s++) {
+                View cardView = parent.getChildAt(s * 2);
+                View bodyView = parent.getChildAt(s * 2 + 1);
+                for (View child : new View[]{cardView, bodyView}) {
+                    if (!(child.getLayoutParams() instanceof LinearLayout.LayoutParams)) continue;
+                    LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) child.getLayoutParams();
                     lp.leftMargin = dp(context, 30);
                     lp.rightMargin = dp(context, 30);
+                    if (child == cardView) {
+                        lp.topMargin = dp(context, s == 0 ? 40 : 6);
+                        lp.bottomMargin = dp(context, 2);
+                    } else {
+                        lp.topMargin = 0;
+                        lp.bottomMargin = dp(context, s == sectionCount - 1 ? 28 : 6);
+                    }
                     child.setLayoutParams(lp);
                 }
+            }
+            for (int i = 0; i < parent.getChildCount(); i++) {
+                View child = parent.getChildAt(i);
                 if (child instanceof ViewGroup) {
                     ViewGroup group = (ViewGroup) child;
-                    if (group.getChildCount() == 1) {
+                    if (group instanceof com.google.android.material.card.MaterialCardView
+                            && group.getChildCount() == 1) {
                         View inner = group.getChildAt(0);
                         if (inner instanceof ViewGroup) {
                             ViewGroup innerGroup = (ViewGroup) inner;
@@ -363,7 +418,7 @@ public final class SettingsAugment {
     static boolean isSwipeKey(String key) {
         if (key == null || key.isEmpty()) return false;
         if ("swipe_down_threshold".equals(key) || "show_swipe_label".equals(key)
-                || "english_single_char_mode".equals(key)) {
+                || "number_symbol_bar_enabled".equals(key)) {
             return true;
         }
         if (key.startsWith("label_") || key.startsWith("swipe_symbol_")
