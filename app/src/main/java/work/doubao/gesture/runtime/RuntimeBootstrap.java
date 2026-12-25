@@ -81,6 +81,8 @@ public final class RuntimeBootstrap {
     private static Method mOnTouchEvent;
     private static Method mInvokeOriginalMethod;
     private static Method mPlayKeyClick;
+    private static Method mActionIndex;
+    private static Method mActionDisplayName;
     private static Field mThemeKeyRectsField;
     private static Map<String, Rect> mThemeKeyRects;
     private static Field mPaintField;
@@ -279,6 +281,13 @@ public final class RuntimeBootstrap {
 
         mHandleSwipe = swipeManagerClass.getMethod("handleSwipe", int.class, int.class, int.class);
         mGetConfigValue = swipeManagerClass.getMethod("getConfigValue", String.class);
+        try {
+            mActionIndex = functionManagerClass.getMethod("getActionIndex", String.class);
+            mActionDisplayName = functionManagerClass.getMethod("getDisplayName", int.class);
+        } catch (Throwable ignored) {
+            mActionIndex = null;
+            mActionDisplayName = null;
+        }
         try {
             Class<?> jniClass = Class.forName("com.bytedance.android.doubaoime.KeyboardJni", true, targetLoader);
             mPlayKeyClick = jniClass.getMethod("PlayKeyClick", int.class, int.class);
@@ -590,6 +599,8 @@ public final class RuntimeBootstrap {
                 if (state.direction == TouchState.DIRECTION_MOVE_CURSOR
                         || state.direction == TouchState.DIRECTION_MOVE_SELECT) {
                     stepMoveOverlay(state, x, y, view.getResources().getDisplayMetrics().density);
+                } else if (state.direction == TouchState.DIRECTION_DOWN) {
+                    updateSwipeDown(state, view, x, y);
                 }
                 param.setResult(Boolean.TRUE);
                 return;
@@ -630,8 +641,11 @@ public final class RuntimeBootstrap {
             if (dy > 0 && dy >= threshold) {
                 state.consumed = true;
                 state.direction = TouchState.DIRECTION_DOWN;
+                state.swipeThreshold = threshold;
+                state.swipeCancelled = false;
                 Bridge.setCurrentKeycode(state.code);
                 invokeHandleSwipe(2, touchX, touchY);
+                showSwipeBubble(state, view, x, y);
                 if (state.held) {
                     // The host never saw DOWN (selection protection), so replay the
                     // key click feedback ourselves; otherwise swiping while text is
@@ -667,11 +681,19 @@ public final class RuntimeBootstrap {
                 int direction = state.direction;
                 int code = state.code;
                 String symbol = state.symbol;
+                boolean downCancelled = state.swipeCancelled;
                 removeMoveOverlay(state);
                 state.reset();
                 if (direction == TouchState.DIRECTION_DOWN) {
-                    Bridge.setCurrentKeycode(code);
-                    invokeHandleSwipe(1, touchX, touchY);
+                    if (downCancelled) {
+                        // Finger slid back into the trigger domain before release:
+                        // clear the SwipeManager latches instead of running the action.
+                        invokeHandleSwipe(0, touchX, touchY);
+                        Bridge.resetCurrentKeycode();
+                    } else {
+                        Bridge.setCurrentKeycode(code);
+                        invokeHandleSwipe(1, touchX, touchY);
+                    }
                 } else if (direction == TouchState.DIRECTION_UP_SYMBOL) {
                     Bridge.stopInputAndCommitPinyin();
                     Bridge.commitText(symbol);
@@ -816,6 +838,109 @@ public final class RuntimeBootstrap {
         state.overlay = null;
     }
 
+    private static void updateSwipeDown(TouchState state, View view, float x, float y) {
+        float dy = y - state.startY;
+        float threshold = state.swipeThreshold;
+        if (!state.swipeCancelled && dy < threshold * 0.8f) {
+            state.swipeCancelled = true;
+            setSwipeBubbleVisible(state, false);
+        } else if (state.swipeCancelled && dy >= threshold) {
+            state.swipeCancelled = false;
+            setSwipeBubbleVisible(state, true);
+        }
+        if (!state.swipeCancelled) moveSwipeBubble(state, view, x, y);
+    }
+
+    private static String swipeDownLabel(int code) {
+        String custom = swipeConfig("swipe_custom_command_" + code);
+        if (configured(custom)) {
+            String label = swipeConfig("label_" + code);
+            return configured(label) ? label : "指令";
+        }
+        String label = swipeConfig("label_" + code);
+        if (configured(label)) return label;
+        String action = swipeConfig(String.valueOf(code));
+        if (!configured(action)) return "";
+        try {
+            if (mActionIndex == null || mActionDisplayName == null) return "";
+            Object index = mActionIndex.invoke(null, action);
+            if (!(index instanceof Integer) || ((Integer) index).intValue() <= 0) return "";
+            Object name = mActionDisplayName.invoke(null, ((Integer) index).intValue());
+            return name instanceof String ? (String) name : "";
+        } catch (Throwable error) {
+            return "";
+        }
+    }
+
+    private static void showSwipeBubble(TouchState state, View view, float x, float y) {
+        try {
+            String label = swipeDownLabel(state.code);
+            if (label.isEmpty()) return;
+            ViewGroup parent = null;
+            Object inputView = Class.forName("com.bytedance.android.doubaoime.ImeService", true, targetLoader)
+                    .getField("P").get(null);
+            if (inputView instanceof View && ((View) inputView).getParent() instanceof ViewGroup) {
+                parent = (ViewGroup) ((View) inputView).getParent();
+            } else if (view.getParent() instanceof ViewGroup) {
+                parent = (ViewGroup) view.getParent();
+            }
+            if (parent == null) return;
+            SwipeActionBubble bubble = new SwipeActionBubble(view.getContext());
+            bubble.setLabel(label);
+            parent.addView(bubble, new ViewGroup.LayoutParams(bubble.bubbleWidth(), bubble.bubbleHeight()));
+            int[] viewLoc = new int[2];
+            int[] parentLoc = new int[2];
+            view.getLocationInWindow(viewLoc);
+            parent.getLocationInWindow(parentLoc);
+            state.bubble = bubble;
+            state.bubbleOffsetX = viewLoc[0] - parentLoc[0];
+            state.bubbleOffsetY = viewLoc[1] - parentLoc[1];
+            moveSwipeBubble(state, view, x, y);
+        } catch (Throwable error) {
+            Bridge.logError("showSwipeBubble", unwrap(error));
+            state.bubble = null;
+        }
+    }
+
+    private static void moveSwipeBubble(TouchState state, View view, float x, float y) {
+        SwipeActionBubble bubble = state.bubble;
+        if (bubble == null || !(bubble.getParent() instanceof ViewGroup)) return;
+        try {
+            ViewGroup parent = (ViewGroup) bubble.getParent();
+            float density = view.getResources().getDisplayMetrics().density;
+            float width = bubble.bubbleWidth();
+            float height = bubble.bubbleHeight();
+            float centerX = state.bubbleOffsetX + x;
+            float top = state.bubbleOffsetY + y - height - 18f * density;
+            if (top < 0f) top = state.bubbleOffsetY + y + 18f * density;
+            if (parent.getHeight() > 0 && top > parent.getHeight() - height) {
+                top = Math.max(0f, parent.getHeight() - height);
+            }
+            float maxLeft = Math.max(0f, parent.getWidth() - width);
+            bubble.setX(Math.max(0f, Math.min(maxLeft, centerX - width / 2f)));
+            bubble.setY(Math.max(0f, top));
+        } catch (Throwable error) {
+            Bridge.logError("moveSwipeBubble", unwrap(error));
+        }
+    }
+
+    private static void setSwipeBubbleVisible(TouchState state, boolean visible) {
+        if (state.bubble == null) return;
+        state.bubble.setVisibility(visible ? View.VISIBLE : View.INVISIBLE);
+    }
+
+    private static void removeSwipeBubble(TouchState state) {
+        SwipeActionBubble bubble = state.bubble;
+        state.bubble = null;
+        if (bubble == null) return;
+        try {
+            if (bubble.getParent() instanceof ViewGroup) {
+                ((ViewGroup) bubble.getParent()).removeView(bubble);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     private static boolean hasSwipeDownAction(int code) {
         String custom = swipeConfig("swipe_custom_command_" + code);
         if (configured(custom)) return true;
@@ -917,6 +1042,11 @@ public final class RuntimeBootstrap {
         float moveLastX;
         float moveLastY;
         Object overlay;
+        SwipeActionBubble bubble;
+        float bubbleOffsetX;
+        float bubbleOffsetY;
+        float swipeThreshold;
+        boolean swipeCancelled;
         int code;
         int kbdType;
         int direction;
@@ -927,10 +1057,15 @@ public final class RuntimeBootstrap {
         MotionEvent heldDown;
 
         void reset() {
+            removeSwipeBubble(this);
             startX = 0f;
             startY = 0f;
             moveLastX = 0f;
             moveLastY = 0f;
+            bubbleOffsetX = 0f;
+            bubbleOffsetY = 0f;
+            swipeThreshold = 0f;
+            swipeCancelled = false;
             code = 0;
             kbdType = -1;
             direction = DIRECTION_NONE;
