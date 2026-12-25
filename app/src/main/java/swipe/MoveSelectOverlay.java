@@ -34,19 +34,31 @@ public class MoveSelectOverlay extends View {
             return;
         }
         lastStepUptime = now;
+        applyStep(i, 1);
+    }
+
+    public void MoveSelectStep(int i, int count) {
+        applyStep(i, count);
+    }
+
+    private void applyStep(int i, int count) {
         InputConnection currentInputConnection;
         ImeService service = KeyboardJni.getService();
         if (service == null || (currentInputConnection = service.getCurrentInputConnection()) == null) {
             return;
         }
         int i2 = i == 0 ? 19 : i == 1 ? 20 : i == 2 ? 21 : 22;
-        if (this.selectMode) {
-            // Hold SHIFT down across the gesture so consecutive steps extend
-            // the same selection instead of collapsing it each step.
-            currentInputConnection.sendKeyEvent(new KeyEvent(now, now, 0, 59, 0, 0, -1, 59, 6));
-            sendDirectionalKey(currentInputConnection, i2, true);
-        } else {
-            sendDirectionalKey(currentInputConnection, i2, false);
+        int steps = Math.max(1, Math.min(count, 16));
+        for (int s = 0; s < steps; s++) {
+            long now = SystemClock.uptimeMillis();
+            if (this.selectMode) {
+                // Hold SHIFT down across the gesture so consecutive steps extend
+                // the same selection instead of collapsing it each step.
+                currentInputConnection.sendKeyEvent(new KeyEvent(now, now, 0, 59, 0, 0, -1, 59, 6));
+                sendDirectionalKey(currentInputConnection, i2, true);
+            } else {
+                sendDirectionalKey(currentInputConnection, i2, false);
+            }
         }
     }
 

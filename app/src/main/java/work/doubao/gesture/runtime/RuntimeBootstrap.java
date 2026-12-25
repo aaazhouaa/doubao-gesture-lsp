@@ -87,6 +87,10 @@ public final class RuntimeBootstrap {
     private static Method mShowBubble;
     private static Method mMoveBubble;
     private static Method mHideBubble;
+    private static Method mMoveSelectStepMulti;
+    private static final int MOVE_BATCH_INTERVAL_MS = 45;
+    private static final float MOVE_SPEED_REFERENCE_DP_PER_MS = 0.8f;
+    private static final int MOVE_MAX_STEPS = 6;
     private static Field mThemeKeyRectsField;
     private static Map<String, Rect> mThemeKeyRects;
     private static Field mPaintField;
@@ -302,6 +306,12 @@ public final class RuntimeBootstrap {
             mShowBubble = null;
             mMoveBubble = null;
             mHideBubble = null;
+        }
+        try {
+            Class<?> overlayCls = Class.forName("swipe.MoveSelectOverlay", true, swipeLoader);
+            mMoveSelectStepMulti = overlayCls.getMethod("MoveSelectStep", int.class, int.class);
+        } catch (Throwable ignored) {
+            mMoveSelectStepMulti = null;
         }
         try {
             Class<?> jniClass = Class.forName("com.bytedance.android.doubaoime.KeyboardJni", true, targetLoader);
@@ -582,6 +592,7 @@ public final class RuntimeBootstrap {
             state.reset();
             state.startX = x;
             state.startY = y;
+            state.startTime = event.getEventTime();
             // Ordinary letter taps stay on the same board.  Reuse the cached
             // type instead of crossing into the native IME on every key down;
             // board-changing keys still invalidate the cache on touch up.
@@ -613,7 +624,8 @@ public final class RuntimeBootstrap {
             if (state.consumed) {
                 if (state.direction == TouchState.DIRECTION_MOVE_CURSOR
                         || state.direction == TouchState.DIRECTION_MOVE_SELECT) {
-                    stepMoveOverlay(state, x, y, view.getResources().getDisplayMetrics().density);
+                    stepMoveOverlay(state, x, y, view.getResources().getDisplayMetrics().density,
+                            event.getEventTime());
                 } else if (state.direction == TouchState.DIRECTION_DOWN) {
                     updateSwipeDown(state, view, x, y);
                 }
@@ -645,7 +657,9 @@ public final class RuntimeBootstrap {
                     state.overlay = createMoveOverlay(view, select);
                     state.moveLastX = state.startX;
                     state.moveLastY = state.startY;
-                    stepMoveOverlay(state, x, y, view.getResources().getDisplayMetrics().density);
+                    state.moveLastTime = 0L;
+                    stepMoveOverlay(state, x, y, view.getResources().getDisplayMetrics().density,
+                            event.getEventTime());
                     Bridge.setCurrentKeycode(state.code);
                     replaceWithCancel(param, event);
                     return;
@@ -821,7 +835,7 @@ public final class RuntimeBootstrap {
         }
     }
 
-    private static void stepMoveOverlay(TouchState state, float x, float y, float density) {
+    private static void stepMoveOverlay(TouchState state, float x, float y, float density, long eventTime) {
         if (state.overlay == null) return;
         try {
             float thresholdUd = Math.max(1f, configFloat("move_threshold_ud", 25f)) * density;
@@ -829,12 +843,34 @@ public final class RuntimeBootstrap {
             float dx = x - state.moveLastX;
             float dy = y - state.moveLastY;
             boolean horizontal = Math.abs(dx) >= Math.abs(dy);
-            if (horizontal && Math.abs(dx) < thresholdLr) return;
-            if (!horizontal && Math.abs(dy) < thresholdUd) return;
-            int dir = horizontal ? (dx > 0 ? 3 : 2) : (dy > 0 ? 1 : 0);
-            state.overlay.getClass().getMethod("MoveSelectStep", int.class).invoke(state.overlay, dir);
+            float delta = horizontal ? dx : dy;
+            float distance = Math.abs(delta);
+            float threshold = horizontal ? thresholdLr : thresholdUd;
+            if (distance < threshold) return;
+            long now = eventTime > 0L ? eventTime : SystemClock.uptimeMillis();
+            long baseTime = state.moveLastTime != 0L ? state.moveLastTime : state.startTime;
+            if (state.moveLastTime != 0L && now - baseTime < MOVE_BATCH_INTERVAL_MS) return;
+            long elapsed = now - baseTime;
+            if (elapsed <= 0L) elapsed = 16L;
+            // Distance units crossed since the last batch, amplified by sliding
+            // speed (dp/ms) so faster drags move/select more per batch.
+            float speed = distance / density / elapsed;
+            float gain = Math.max(1f, speed / MOVE_SPEED_REFERENCE_DP_PER_MS);
+            int steps = Math.round((distance / threshold) * gain);
+            if (steps < 1) steps = 1;
+            if (steps > MOVE_MAX_STEPS) steps = MOVE_MAX_STEPS;
+            int dir = horizontal ? (delta > 0 ? 3 : 2) : (delta > 0 ? 1 : 0);
+            if (mMoveSelectStepMulti != null && steps > 1) {
+                mMoveSelectStepMulti.invoke(state.overlay, dir, steps);
+            } else {
+                Method single = state.overlay.getClass().getMethod("MoveSelectStep", int.class);
+                for (int s = 0; s < steps; s++) {
+                    single.invoke(state.overlay, dir);
+                }
+            }
             state.moveLastX = x;
             state.moveLastY = y;
+            state.moveLastTime = now;
         } catch (Throwable error) {
             Bridge.logError("stepMoveOverlay", unwrap(error));
         }
@@ -1134,6 +1170,8 @@ public final class RuntimeBootstrap {
         float startY;
         float moveLastX;
         float moveLastY;
+        long moveLastTime;
+        long startTime;
         Object overlay;
         SwipeActionBubble bubble;
         boolean bubbleHost;
@@ -1165,6 +1203,8 @@ public final class RuntimeBootstrap {
             startY = 0f;
             moveLastX = 0f;
             moveLastY = 0f;
+            moveLastTime = 0L;
+            startTime = 0L;
             bubbleOffsetX = 0f;
             bubbleOffsetY = 0f;
             swipeThreshold = 0f;
