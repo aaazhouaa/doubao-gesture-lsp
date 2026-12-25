@@ -73,6 +73,7 @@ public class TextEditPanel {
     private static int selectionAnchor = -1;
     private static TextView selectLabel;
     private static View selectCenterView;
+    private static int lastBuiltOrientation = Configuration.ORIENTATION_UNDEFINED;
     private static boolean consumeToolbarTouch = false;
     private static boolean suppressNextToolbarClick = false;
 
@@ -609,6 +610,7 @@ public class TextEditPanel {
             ((ViewGroup) overlay.getParent()).removeView(overlay);
         }
         lastOverlay.clear();
+        lastBuiltOrientation = Configuration.ORIENTATION_UNDEFINED;
         View indicator = lastIndicator.get();
         if (indicator != null && indicator.getParent() instanceof ViewGroup) {
             ((ViewGroup) indicator.getParent()).removeView(indicator);
@@ -623,7 +625,46 @@ public class TextEditPanel {
         if (button != null) button.invalidate();
     }
 
+    public static void onConfigurationChanged(Configuration newConfig) {
+        MAIN.post(new Runnable() {
+            @Override
+            public void run() {
+                handleConfigChanged(newConfig);
+            }
+        });
+    }
+
+    private static void handleConfigChanged(Configuration newConfig) {
+        if (!isOpen()) return;
+        int nextOrientation = orientationFromConfig(newConfig);
+        if (nextOrientation == Configuration.ORIENTATION_UNDEFINED) {
+            View host = lastPanelHost.get();
+            nextOrientation = resolveOrientation(
+                    host != null ? host.getContext() : null, null);
+        }
+        if (nextOrientation != Configuration.ORIENTATION_PORTRAIT
+                && nextOrientation != Configuration.ORIENTATION_LANDSCAPE) {
+            return;
+        }
+        if (lastBuiltOrientation != Configuration.ORIENTATION_UNDEFINED
+                && lastBuiltOrientation == nextOrientation) return;
+        final View expectedOverlay = lastOverlay.get();
+        final boolean prevSelectMode = selectMode;
+        final int prevAnchor = selectionAnchor;
+        MAIN.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (!isOpen() || lastOverlay.get() != expectedOverlay) return;
+                doOpen(null, prevSelectMode, prevAnchor);
+            }
+        }, 80L);
+    }
+
     private static void doOpen(Context context) {
+        doOpen(context, false, -1);
+    }
+
+    private static void doOpen(Context context, boolean keepSelectMode, int keepAnchor) {
         closeNow();
         View root = resolveKeyboardRoot();
         if (root == null) return;
@@ -632,6 +673,7 @@ public class TextEditPanel {
         if (container == null) return;
         View toolbar = resolveToolbar(root, inputRoot, container);
         View keyboardView = resolveKeyboardView(inputRoot, container);
+        Context serviceContext = KeyboardJni.getService();
         lastKeyboardRoot = new WeakReference<>(keyboardView);
         lastInputRoot = new WeakReference<>(inputRoot);
         lastPanelHost = new WeakReference<>(container);
@@ -639,13 +681,20 @@ public class TextEditPanel {
         View idle = findIdleToolbar(root);
         if (idle != null) lastIdleToolbar = new WeakReference<>(idle);
 
-        selectMode = false;
-        selectionAnchor = -1;
+        Context baseForPanel = serviceContext != null ? serviceContext
+                : (context != null ? context : container.getContext());
+        int orientation = resolveOrientation(baseForPanel, root);
+        boolean landscape = orientation == Configuration.ORIENTATION_LANDSCAPE;
+        Context panelContext = contextForOrientation(baseForPanel, orientation);
 
-        View content = isLandscapeLayout(context)
-                ? buildLandscapePanelContent(context)
-                : buildPanelContent(context);
+        selectMode = keepSelectMode;
+        selectionAnchor = keepSelectMode ? keepAnchor : -1;
+
+        View content = landscape
+                ? buildLandscapePanelContent(panelContext)
+                : buildPanelContent(panelContext);
         content.setTag(TAG_PANEL);
+        lastBuiltOrientation = orientation;
         lastOverlay = new WeakReference<>(content);
         RelativeLayout.LayoutParams panelLp = new RelativeLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
@@ -653,10 +702,10 @@ public class TextEditPanel {
         container.addView(content, panelLp);
         showSubView(inputRoot, content);
 
-        View indicator = new IndicatorView(context);
+        View indicator = new IndicatorView(panelContext);
         indicator.setTag(TAG_INDICATOR);
         RelativeLayout.LayoutParams indicatorLp = new RelativeLayout.LayoutParams(
-                dp(context, 12), dp(context, 12));
+                dp(panelContext, 12), dp(panelContext, 12));
         container.addView(indicator, indicatorLp);
         lastIndicator = new WeakReference<>(indicator);
         positionOverlay();
@@ -730,7 +779,7 @@ public class TextEditPanel {
             } catch (Throwable ignored) {
             }
         }
-        return findViewBySimpleName(container, "KeyboardView");
+        return container != null ? findViewBySimpleName(container, "KeyboardView") : null;
     }
 
     private static void showSubView(InputViewRoot inputRoot, View target) {
@@ -746,9 +795,11 @@ public class TextEditPanel {
     }
 
     private static void restoreKeyboard() {
-        View keyboard = lastKeyboardRoot.get();
-        if (keyboard == null) return;
         InputViewRoot inputRoot = lastInputRoot.get();
+        View hostView = lastPanelHost.get();
+        View keyboard = resolveKeyboardView(inputRoot, hostView instanceof ViewGroup ? (ViewGroup) hostView : null);
+        if (keyboard == null) keyboard = lastKeyboardRoot.get();
+        if (keyboard == null) return;
         if (inputRoot != null) {
             showSubView(inputRoot, keyboard);
         } else {
@@ -1039,9 +1090,81 @@ public class TextEditPanel {
         }
     }
 
-    private static boolean isLandscapeLayout(Context context) {
-        return context.getResources().getConfiguration().orientation
-                == Configuration.ORIENTATION_LANDSCAPE;
+    private static int resolveOrientation(Context preferredContext, View root) {
+        // 工具栏/子面板的 Context 可能是旧配置副本（InputViewRoot.onConfigurationChanged 只改 orientation 字段，
+        // 不改 screenWidthDp/screenHeightDp，甚至尚未回调），因此优先使用输入法 Service 的实时配置。
+        ImeService service = KeyboardJni.getService();
+        if (service != null) {
+            int fromService = orientationFromConfig(service.getResources().getConfiguration());
+            if (fromService != Configuration.ORIENTATION_UNDEFINED) return fromService;
+        }
+        if (preferredContext != null) {
+            int fromPreferred = orientationFromConfig(preferredContext.getResources().getConfiguration());
+            if (fromPreferred != Configuration.ORIENTATION_UNDEFINED) return fromPreferred;
+        }
+        // 窗口 DecorView 跟随系统窗口配置，不受子 View 缓存影响
+        try {
+            if (service != null && service.getWindow() != null && service.getWindow().getWindow() != null) {
+                View decor = service.getWindow().getWindow().getDecorView();
+                if (decor != null) {
+                    int fromDecor = orientationFromConfig(decor.getResources().getConfiguration());
+                    if (fromDecor != Configuration.ORIENTATION_UNDEFINED) return fromDecor;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        Context appCtx = getAppContext();
+        if (appCtx != null) {
+            int fromApp = orientationFromConfig(appCtx.getResources().getConfiguration());
+            if (fromApp != Configuration.ORIENTATION_UNDEFINED) return fromApp;
+        }
+        if (root != null) {
+            int fromRoot = orientationFromConfig(root.getResources().getConfiguration());
+            if (fromRoot != Configuration.ORIENTATION_UNDEFINED) return fromRoot;
+        }
+        return Configuration.ORIENTATION_PORTRAIT;
+    }
+
+    private static int orientationFromConfig(Configuration cfg) {
+        if (cfg == null) return Configuration.ORIENTATION_UNDEFINED;
+        if (cfg.screenWidthDp > 0 && cfg.screenHeightDp > 0
+                && cfg.screenWidthDp != cfg.screenHeightDp) {
+            return cfg.screenWidthDp > cfg.screenHeightDp
+                    ? Configuration.ORIENTATION_LANDSCAPE : Configuration.ORIENTATION_PORTRAIT;
+        }
+        if (cfg.orientation == Configuration.ORIENTATION_LANDSCAPE
+                || cfg.orientation == Configuration.ORIENTATION_PORTRAIT) {
+            return cfg.orientation;
+        }
+        return Configuration.ORIENTATION_UNDEFINED;
+    }
+
+    private static Context contextForOrientation(Context base, int orientation) {
+        if (base == null) return null;
+        try {
+            Configuration current = base.getResources().getConfiguration();
+            if (current.orientation == orientation
+                    && (current.screenWidthDp <= 0 || current.screenHeightDp <= 0
+                        || (orientation == Configuration.ORIENTATION_LANDSCAPE) == (current.screenWidthDp > current.screenHeightDp))) {
+                return base;
+            }
+            Configuration cfg = new Configuration(base.getResources().getConfiguration());
+            cfg.orientation = orientation;
+            if (cfg.screenWidthDp > 0 && cfg.screenHeightDp > 0) {
+                if (orientation == Configuration.ORIENTATION_LANDSCAPE && cfg.screenWidthDp < cfg.screenHeightDp) {
+                    int tmp = cfg.screenWidthDp;
+                    cfg.screenWidthDp = cfg.screenHeightDp;
+                    cfg.screenHeightDp = tmp;
+                } else if (orientation == Configuration.ORIENTATION_PORTRAIT && cfg.screenWidthDp > cfg.screenHeightDp) {
+                    int tmp = cfg.screenWidthDp;
+                    cfg.screenWidthDp = cfg.screenHeightDp;
+                    cfg.screenHeightDp = tmp;
+                }
+            }
+            return base.createConfigurationContext(cfg);
+        } catch (Throwable ignored) {
+            return base;
+        }
     }
 
     private static View buildLandscapePanelContent(final Context context) {

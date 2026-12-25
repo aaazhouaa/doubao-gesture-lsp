@@ -62,6 +62,60 @@ public class TextEditPanelLayoutTest {
         }
     }
 
+    @Test
+    public void orientationResolutionPrefersScreenDpAndServiceConfigOverStaleContext() throws Exception {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        Method fromCfg = TextEditPanel.class.getDeclaredMethod(
+                "orientationFromConfig", android.content.res.Configuration.class);
+        fromCfg.setAccessible(true);
+
+        // 模拟 InputViewRoot.onConfigurationChanged 只改 orientation 字段、不改 screenWidthDp/HeightDp 的场景
+        android.content.res.Configuration portraitCfg = new android.content.res.Configuration();
+        portraitCfg.orientation = android.content.res.Configuration.ORIENTATION_PORTRAIT;
+        portraitCfg.screenWidthDp = 360;
+        portraitCfg.screenHeightDp = 780;
+        assertEquals(android.content.res.Configuration.ORIENTATION_PORTRAIT,
+                fromCfg.invoke(null, portraitCfg));
+
+        android.content.res.Configuration staleFieldCfg = new android.content.res.Configuration(portraitCfg);
+        staleFieldCfg.orientation = android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        assertEquals("screenWidthDp/screenHeightDp 优先于残留的 orientation 字段",
+                android.content.res.Configuration.ORIENTATION_PORTRAIT,
+                fromCfg.invoke(null, staleFieldCfg));
+
+        android.content.res.Configuration landscapeCfg = new android.content.res.Configuration();
+        landscapeCfg.orientation = android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        landscapeCfg.screenWidthDp = 780;
+        landscapeCfg.screenHeightDp = 360;
+        assertEquals(android.content.res.Configuration.ORIENTATION_LANDSCAPE,
+                fromCfg.invoke(null, landscapeCfg));
+
+        Method contextFor = TextEditPanel.class.getDeclaredMethod(
+                "contextForOrientation", Context.class, int.class);
+        contextFor.setAccessible(true);
+        // 给定一个 orientation=横屏 但 screenWidthDp/HeightDp 仍为竖屏的旧 Context，校正后必须两者一致为竖屏
+        Context wrapper = new android.content.ContextWrapper(activity) {
+            @Override
+            public android.content.res.Resources getResources() {
+                return new android.content.res.Resources(
+                        activity.getResources().getAssets(), activity.getResources().getDisplayMetrics(),
+                        staleFieldCfg) {
+                    @Override
+                    public android.content.res.Configuration getConfiguration() {
+                        return staleFieldCfg;
+                    }
+                };
+            }
+        };
+        Context fixed = (Context) contextFor.invoke(null, wrapper,
+                android.content.res.Configuration.ORIENTATION_PORTRAIT);
+        assertNotNull(fixed);
+        assertEquals(android.content.res.Configuration.ORIENTATION_PORTRAIT,
+                fixed.getResources().getConfiguration().orientation);
+        assertTrue(fixed.getResources().getConfiguration().screenHeightDp
+                > fixed.getResources().getConfiguration().screenWidthDp);
+    }
+
     @Implements(className = "swipe.ThemeManager", isInAndroidSdk = false)
     public static class ShadowThemeManager {
         @Implementation

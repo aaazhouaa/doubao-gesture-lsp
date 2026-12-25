@@ -37,8 +37,10 @@ public class TextEditPanelTest {
         assertTrue(code.contains("new ScaledSquareLayout(context, padSize)"));
         assertTrue(code.contains("super.onMeasure(exactSide, exactSide)"));
         assertTrue(code.contains("content.setScaleX(scale)"));
-        assertTrue(code.contains("isLandscapeLayout(context)"));
-        assertTrue(code.contains("buildLandscapePanelContent(context)"));
+        assertTrue(code.contains("resolveOrientation("));
+        assertTrue(code.contains("contextForOrientation("));
+        assertTrue(code.contains("buildLandscapePanelContent(panelContext)"));
+        assertTrue(code.contains("buildPanelContent(panelContext)"));
         assertTrue(code.contains("buildSelectCell(context)"));
         assertTrue(code.contains("buildDirectionPad(context, padArea)"));
         assertTrue(code.contains("\"全选\""));
@@ -59,6 +61,8 @@ public class TextEditPanelTest {
         assertTrue(code.contains("OptionItemView"));
         assertTrue(code.contains("y7.q"));
         assertTrue(code.contains("y7.u"));
+        assertTrue(code.contains("mTextEditConfigChanged"));
+        assertTrue(code.contains("onConfigurationChanged"));
     }
 
     private static Path locate(String relative) {

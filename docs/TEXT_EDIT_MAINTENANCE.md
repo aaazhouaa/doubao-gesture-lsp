@@ -261,13 +261,12 @@ CandidateIdleView.dispatchTouchEvent(MotionEvent)
 - 6 列等宽、3 行严格等高（通过 addLandscapeRow 的 spans 数组分配列宽）。
 - 空格在竖屏用圆角横向长条图标，在横屏用「空格」文字并支持长按连发；横屏回车为「回车」文字，与「剪贴板」上下互换（2.1.53 调整）。
 
-方向判断必须用：
+方向判断由 `resolveOrientation(...)` + `contextForOrientation(...)` 统一处理：
 
-```text
-Resources.Configuration.orientation == ORIENTATION_LANDSCAPE
-```
-
-不要用键盘容器自身 `width > height` 判断。键盘在竖屏时也可能宽度大于高度，会误入横屏布局。
+1. 优先取 `KeyboardJni.getService()`（`ImeService`）的实时 `Resources.Configuration`，其次才是调用方传入的 `Context`、窗口 DecorView 与应用 Context；不要直接用工具栏 `CandidateIdleView.getContext()` 判断（工具栏 Context 在旋转/分屏切换后可能残留旧方向）。
+2. `orientationFromConfig(...)` 先看 `screenWidthDp` 与 `screenHeightDp` 的大小关系，再看 `orientation` 字段。原因：`InputViewRoot.onConfigurationChanged` 会直接改 `Configuration.orientation` 字段而不改 `screenWidthDp/screenHeightDp`，只读 `orientation` 字段可能读到不一致的状态。
+3. 不要用面板所在容器（`keyboard_main_container_area`）的 `width > height` 判断：竖屏键盘的子面板区域本身也是宽大于高的扁平矩形。
+4. 面板打开期间通过 `ImeService.onConfigurationChanged` 与 `InputViewRoot.onConfigurationChanged` 钩子通知 `TextEditPanel.onConfigurationChanged`：方向变化时延迟 80ms 按新方向重建面板（保留选择模式状态），方向未变则不重建。
 
 ## 9. 编辑动作实现
 

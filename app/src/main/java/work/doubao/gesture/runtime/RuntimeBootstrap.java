@@ -963,6 +963,7 @@ public final class RuntimeBootstrap {
     private static Method mTextEditIsOpen;
     private static Method mTextEditConsumeSuppression;
     private static Method mTextEditApplyIcon;
+    private static Method mTextEditConfigChanged;
     private static Method mTextEditGridItem;
     private static Method mTextEditGridLabel;
     private static Method mTextEditGridIcon;
@@ -986,6 +987,8 @@ public final class RuntimeBootstrap {
         mTextEditConsumeSuppression = textEditClass.getMethod("consumeToolbarClickSuppression");
         mTextEditApplyIcon = textEditClass.getMethod(
                 "applyToolbarIcon", android.widget.ImageView.class, String.class);
+        mTextEditConfigChanged = textEditClass.getMethod(
+                "onConfigurationChanged", android.content.res.Configuration.class);
         mTextEditGridItem = textEditClass.getMethod("onToolbarGridItem", Object.class, String.class);
         mTextEditGridLabel = textEditClass.getMethod("onToolbarGridLabel", Object.class);
         mTextEditGridIcon = textEditClass.getMethod("onToolbarGridIcon", Object.class);
@@ -1253,7 +1256,36 @@ public final class RuntimeBootstrap {
                 closeTextEditPanel();
             }
         });
+        XposedBridge.hookMethod(imsClass.getMethod(
+                "onConfigurationChanged", android.content.res.Configuration.class), new XC_MethodHook() {
+            @Override
+            protected void afterHookedMethod(MethodHookParam param) {
+                notifyTextEditConfigChanged(param.args);
+            }
+        });
+        try {
+            Class<?> ivrClass = Class.forName(
+                    "com.bytedance.android.input.keyboard.areacontrol.InputViewRoot", true, targetLoader);
+            XposedBridge.hookMethod(ivrClass.getMethod(
+                    "onConfigurationChanged", android.content.res.Configuration.class), new XC_MethodHook() {
+                @Override
+                protected void afterHookedMethod(MethodHookParam param) {
+                    notifyTextEditConfigChanged(param.args);
+                }
+            });
+        } catch (Throwable error) {
+            Bridge.log("text edit view config hook skipped: " + error);
+        }
         Bridge.log("text edit panel hooks installed");
+    }
+
+    private static void notifyTextEditConfigChanged(Object[] args) {
+        if (mTextEditConfigChanged == null || args == null || args.length == 0
+                || !(args[0] instanceof android.content.res.Configuration)) return;
+        try {
+            mTextEditConfigChanged.invoke(null, args[0]);
+        } catch (Throwable ignored) {
+        }
     }
 
     private static Object injectTextEditConfig(Object config) {
