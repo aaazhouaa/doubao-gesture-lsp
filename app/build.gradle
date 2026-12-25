@@ -17,6 +17,13 @@ fileTree("src/main/java/swipe") {
     }
 }
 
+// 没有正式 keystore 时 release 直接用 debug 证书兜底（本地测试用，正式发版走 CI/正式 keystore），
+// 避免 assembleRelease 产出无法安装的 app-release-unsigned.apk。
+def releaseKeystoreDir = rootProject.file('keystore')
+def releaseKeystoreFile = new File(releaseKeystoreDir, 'doubao-gesture-release.jks')
+def releaseKeystoreProps = new File(releaseKeystoreDir, 'keystore.properties')
+def hasReleaseKeystore = releaseKeystoreFile.exists() && releaseKeystoreProps.exists()
+
 android {
     namespace 'work.doubao.gesture'
     compileSdk 37
@@ -32,9 +39,23 @@ android {
         versionName '2.1.38'
     }
 
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            release {
+                def props = new Properties()
+                releaseKeystoreProps.withInputStream { props.load(it) }
+                storeFile releaseKeystoreFile
+                storePassword props.getProperty('storePassword')
+                keyAlias props.getProperty('keyAlias')
+                keyPassword props.getProperty('keyPassword')
+            }
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled false
+            signingConfig hasReleaseKeystore ? signingConfigs.release : signingConfigs.debug
         }
     }
 
