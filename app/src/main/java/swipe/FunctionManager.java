@@ -28,9 +28,9 @@ import work.doubao.gesture.runtime.AppLauncher;
 
 /* Decompiled from the original swipe.dex. */
 public class FunctionManager {
-    public static final int ACTION_COUNT = 22;
-    public static final String[] ACTION_MAP = {"none", "copy", "copyall", "cut", "cutall", "paste", "pasteall", "movecursor", "moveselect", "selectbefore", "selectafter", "selectall", "parastart", "paraend", "undo", "redo", "clipboard", "commonphrase", "imepicker", "togglebar", "openswipe", "openapp"};
-    public static final String[] DISPLAY_NAMES = {"无", "复制", "全复制", "剪切", "全剪切", "粘贴", "全粘贴", "滑移", "滑选", "选前", "选后", "全选", "段前", "段后", "撤销", "重做", "剪贴板", "常用语", "输入法", "侧栏", "设置", "打开应用"};
+    public static final int ACTION_COUNT = 23;
+    public static final String[] ACTION_MAP = {"none", "copy", "copyall", "cut", "cutall", "paste", "pasteall", "movecursor", "moveselect", "selectbefore", "selectafter", "selectall", "parastart", "paraend", "undo", "redo", "clipboard", "commonphrase", "imepicker", "togglebar", "openswipe", "openapp", "textedit"};
+    public static final String[] DISPLAY_NAMES = {"无", "复制", "全复制", "剪切", "全剪切", "粘贴", "全粘贴", "滑移", "滑选", "选前", "选后", "全选", "段前", "段后", "撤销", "重做", "剪贴板", "常用语", "输入法", "侧栏", "设置", "打开应用", "文字编辑"};
     public static boolean sIsWeChatPaste = false;
     public static int sPasteLength = 0;
     public static int sPasteStart = 0;
@@ -602,6 +602,10 @@ public class FunctionManager {
                 break;
             case 20:
                 OpenSwipeSettings();
+                break;
+            case 22:
+                ImeService imeService = KeyboardJni.getService();
+                TextEditPanel.toggle(imeService != null ? imeService : null);
                 break;
         }
     }

@@ -137,6 +137,7 @@ public final class RuntimeBootstrap {
             try { installDrawCapture(); } catch (Throwable e) { Bridge.logError("install draw capture", e); }
             try { installTouchHook(); } catch (Throwable e) { Bridge.logError("install touch hook", e); }
             try { installSidebarHooks(); } catch (Throwable e) { Bridge.logError("install sidebar hooks", e); }
+            try { installTextEditPanelHooks(); } catch (Throwable e) { Bridge.logError("install text edit hooks", e); }
             // 2.1.8: custom key sounds were removed from the settings UI and
             // their playback hook is no longer installed.
             try { installClipboardAutoCloseHook(); } catch (Throwable e) { Bridge.logError("install clipboard auto-close hook", e); }
@@ -952,6 +953,356 @@ public final class RuntimeBootstrap {
             }
         });
         Bridge.log("sidebar hooks installed");
+    }
+
+    private static Method mTextEditIdleRefreshed;
+    private static Method mTextEditCloseNow;
+    private static Method mTextEditInjectConfig;
+    private static Method mTextEditHandleClick;
+    private static Method mTextEditToolbarTouch;
+    private static Method mTextEditIsOpen;
+    private static Method mTextEditConsumeSuppression;
+    private static Method mTextEditApplyIcon;
+    private static Method mTextEditGridItem;
+    private static Method mTextEditGridLabel;
+    private static Method mTextEditGridIcon;
+    private static Method mTextEditReordered;
+    private static Method mTextEditVisibility;
+
+    private static void installTextEditPanelHooks() throws Exception {
+        if (!"swipe.dex".equals(runtimeAssetName(appContext))) {
+            Bridge.log("text edit panel skipped on legacy runtime");
+            return;
+        }
+        Class<?> textEditClass = Class.forName("swipe.TextEditPanel", true, swipeLoader);
+        mTextEditIdleRefreshed = textEditClass.getMethod("onIdleToolbarRefreshed", Object.class);
+        mTextEditCloseNow = textEditClass.getMethod("closeNow");
+        mTextEditInjectConfig = textEditClass.getMethod("injectToolbarConfig", Object.class);
+        mTextEditHandleClick = textEditClass.getMethod(
+                "handleToolbarButtonClick", String.class, Context.class);
+        mTextEditToolbarTouch = textEditClass.getMethod(
+                "interceptToolbarTouch", Object.class, MotionEvent.class);
+        mTextEditIsOpen = textEditClass.getMethod("isOpen");
+        mTextEditConsumeSuppression = textEditClass.getMethod("consumeToolbarClickSuppression");
+        mTextEditApplyIcon = textEditClass.getMethod(
+                "applyToolbarIcon", android.widget.ImageView.class, String.class);
+        mTextEditGridItem = textEditClass.getMethod("onToolbarGridItem", Object.class, String.class);
+        mTextEditGridLabel = textEditClass.getMethod("onToolbarGridLabel", Object.class);
+        mTextEditGridIcon = textEditClass.getMethod("onToolbarGridIcon", Object.class);
+        mTextEditReordered = textEditClass.getMethod("onToolbarReordered", Object.class);
+        mTextEditVisibility = textEditClass.getMethod(
+                "onToolbarButtonVisibilityChanged", String.class, boolean.class);
+        final String textEditButtonName = (String) textEditClass
+                .getField("NATIVE_TOOLBAR_BUTTON").get(null);
+        Class<?> idleClass = Class.forName(
+                "com.bytedance.common_biz.tool_bar.view.views.CandidateIdleView", true, targetLoader);
+        final Field idleModeField = idleClass.getDeclaredField("k");
+        idleModeField.setAccessible(true);
+        Method l0 = idleClass.getDeclaredMethod("l0", String.class);
+        XposedBridge.hookMethod(l0, new XC_MethodHook() {
+            @Override
+            protected void afterHookedMethod(MethodHookParam param) {
+                notifyIdleToolbar(param.thisObject);
+            }
+        });
+
+        // 复用原生“说完即发”槽位：点击时打开文字编辑，其余原生按钮保持原行为。
+        try {
+            Method w = idleClass.getDeclaredMethod("W", String.class, boolean.class);
+            XposedBridge.hookMethod(w, new XC_MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    if (param.args == null || param.args.length == 0
+                            || !(param.args[0] instanceof String)) return;
+                    String name = (String) param.args[0];
+                    try {
+                        if (mTextEditConsumeSuppression != null
+                                && Boolean.TRUE.equals(mTextEditConsumeSuppression.invoke(null))) {
+                            param.setResult(null);
+                            return;
+                        }
+                        boolean panelOpen = mTextEditIsOpen != null
+                                && Boolean.TRUE.equals(mTextEditIsOpen.invoke(null));
+                        if (panelOpen && !textEditButtonName.equals(name)) {
+                            closeTextEditPanel();
+                            param.setResult(null);
+                            return;
+                        }
+                        if (param.thisObject != null && idleModeField.getInt(param.thisObject) == 0
+                                && textEditButtonName.equals(name)
+                                && mTextEditHandleClick != null && param.thisObject instanceof View) {
+                            Object handled = mTextEditHandleClick.invoke(
+                                    null, name, ((View) param.thisObject).getContext());
+                            if (Boolean.TRUE.equals(handled)) {
+                                param.setResult(null);
+                                return;
+                            }
+                        }
+                    } catch (Throwable error) {
+                        Bridge.logError("text edit toolbar click", unwrap(error));
+                    }
+                    closeTextEditPanel();
+                }
+            });
+        } catch (Throwable error) {
+            Bridge.log("text edit W close hook skipped: " + error);
+        }
+
+        // 面板打开时，直接拦截工具栏图标的触摸事件，避免退出后又触发原生点击。
+        try {
+            Method dispatchTouch = idleClass.getDeclaredMethod(
+                    "dispatchTouchEvent", MotionEvent.class);
+            XposedBridge.hookMethod(dispatchTouch, new XC_MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    if (param.args == null || param.args.length == 0
+                            || !(param.args[0] instanceof MotionEvent)) return;
+                    try {
+                        if (mTextEditToolbarTouch != null) {
+                            Object consumed = mTextEditToolbarTouch.invoke(
+                                    null, param.thisObject, param.args[0]);
+                            if (Boolean.TRUE.equals(consumed)) param.setResult(true);
+                        }
+                    } catch (Throwable error) {
+                        Bridge.logError("text edit toolbar touch", unwrap(error));
+                    }
+                }
+            });
+        } catch (Throwable error) {
+            Bridge.log("text edit toolbar touch hook skipped: " + error);
+        }
+
+        // 进入原生工具栏定制模式时先收起文字编辑面板，避免遮住定制界面。
+        try {
+            Method setMode = idleClass.getMethod("setMode", int.class, boolean.class);
+            XposedBridge.hookMethod(setMode, new XC_MethodHook() {
+                @Override
+                protected void afterHookedMethod(MethodHookParam param) {
+                    if (param.args != null && param.args.length > 0
+                            && param.args[0] instanceof Integer && (Integer) param.args[0] != 0) {
+                        closeTextEditPanel();
+                    }
+                }
+            });
+        } catch (Throwable error) {
+            Bridge.log("text edit setMode hook skipped: " + error);
+        }
+
+        // 把原生槽位的图标替换成 <I>，但保留原生 ImageView、长按和拖拽包装。
+        try {
+            Class<?> buttonModelClass = Class.forName("fm.b", true, targetLoader);
+            final Field buttonNameField = buttonModelClass.getDeclaredField("a");
+            buttonNameField.setAccessible(true);
+            Method t = idleClass.getDeclaredMethod("t", android.widget.ImageView.class,
+                    buttonModelClass, boolean.class, boolean.class, boolean.class);
+            XposedBridge.hookMethod(t, new XC_MethodHook() {
+                @Override
+                protected void afterHookedMethod(MethodHookParam param) {
+                    if (param.args == null || param.args.length < 2 || param.args[0] == null
+                            || param.args[1] == null) return;
+                    try {
+                        String name = (String) buttonNameField.get(param.args[1]);
+                        if (textEditButtonName.equals(name) && mTextEditApplyIcon != null) {
+                            mTextEditApplyIcon.invoke(null, param.args[0], name);
+                        }
+                    } catch (Throwable error) {
+                        Bridge.logError("text edit toolbar icon", unwrap(error));
+                    }
+                }
+            });
+        } catch (Throwable error) {
+            Bridge.log("text edit icon hook skipped: " + error);
+        }
+
+        // 原生配置解析后强制保留文字编辑槽位；首次仍排在最前，用户拖拽后由原生顺序接管。
+        try {
+            Class<?> configParser = Class.forName("fm.d$a", true, targetLoader);
+            Method defaultConfig = configParser.getDeclaredMethod("a");
+            XposedBridge.hookMethod(defaultConfig, new XC_MethodHook() {
+                @Override
+                protected void afterHookedMethod(MethodHookParam param) {
+                    param.setResult(injectTextEditConfig(param.getResult()));
+                }
+            });
+            Method parseConfig = configParser.getDeclaredMethod("b", String.class);
+            XposedBridge.hookMethod(parseConfig, new XC_MethodHook() {
+                @Override
+                protected void afterHookedMethod(MethodHookParam param) {
+                    param.setResult(injectTextEditConfig(param.getResult()));
+                }
+            });
+        } catch (Throwable error) {
+            Bridge.log("text edit config hook skipped: " + error);
+        }
+
+        // 定制宫格里的原生“智能整理”文案同步改成“文字编辑”，加回时不会显示错名字。
+        try {
+            Class<?> optionItem = Class.forName(
+                    "com.bytedance.android.input.OptionItemView", true, targetLoader);
+            Method setIdKey = optionItem.getDeclaredMethod("setIdKey", String.class);
+            XposedBridge.hookMethod(setIdKey, new XC_MethodHook() {
+                @Override
+                protected void afterHookedMethod(MethodHookParam param) {
+                    if (param.args == null || param.args.length == 0
+                            || !(param.args[0] instanceof String)) return;
+                    try {
+                        if (mTextEditGridItem != null) {
+                            mTextEditGridItem.invoke(null, param.thisObject, param.args[0]);
+                        }
+                    } catch (Throwable error) {
+                        Bridge.logError("text edit grid label", unwrap(error));
+                    }
+                }
+            });
+            Method setLabel = optionItem.getDeclaredMethod("setLabel", String.class);
+            XposedBridge.hookMethod(setLabel, new XC_MethodHook() {
+                @Override
+                protected void afterHookedMethod(MethodHookParam param) {
+                    try {
+                        if (mTextEditGridLabel != null) {
+                            mTextEditGridLabel.invoke(null, param.thisObject);
+                        }
+                    } catch (Throwable error) {
+                        Bridge.logError("text edit grid label", unwrap(error));
+                    }
+                }
+            });
+            Method setIcon = optionItem.getDeclaredMethod("setIcon", int.class);
+            XposedBridge.hookMethod(setIcon, new XC_MethodHook() {
+                @Override
+                protected void afterHookedMethod(MethodHookParam param) {
+                    try {
+                        if (mTextEditGridIcon != null) {
+                            mTextEditGridIcon.invoke(null, param.thisObject);
+                        }
+                    } catch (Throwable error) {
+                        Bridge.logError("text edit grid icon", unwrap(error));
+                    }
+                }
+            });
+        } catch (Throwable error) {
+            Bridge.log("text edit grid hook skipped: " + error);
+        }
+
+        // 原生拖拽、减号移除、宫格加回都会经过这里，只记录我们槽位的状态。
+        try {
+            Class<?> toolbarListener = Class.forName("y7.q", true, targetLoader);
+            Method reorder = toolbarListener.getDeclaredMethod("a", List.class);
+            XposedBridge.hookMethod(reorder, new XC_MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    if (param.args == null || param.args.length == 0) return;
+                    try {
+                        if (mTextEditReordered != null) {
+                            mTextEditReordered.invoke(null, param.args[0]);
+                        }
+                    } catch (Throwable error) {
+                        Bridge.logError("text edit toolbar reorder", unwrap(error));
+                    }
+                }
+            });
+            Method remove = toolbarListener.getDeclaredMethod("b", String.class);
+            XposedBridge.hookMethod(remove, new XC_MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    notifyToolbarVisibility(param.args, false);
+                }
+            });
+        } catch (Throwable error) {
+            Bridge.log("text edit toolbar listener hook skipped: " + error);
+        }
+        try {
+            Class<?> toolbarManager = Class.forName("y7.u", true, targetLoader);
+            Method toggle = toolbarManager.getDeclaredMethod("f", String.class, boolean.class);
+            XposedBridge.hookMethod(toggle, new XC_MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    if (param.args == null || param.args.length < 2
+                            || !(param.args[1] instanceof Boolean)) return;
+                    notifyToolbarVisibility(param.args, (Boolean) param.args[1]);
+                }
+            });
+        } catch (Throwable error) {
+            Bridge.log("text edit toolbar toggle hook skipped: " + error);
+        }
+
+        // 某些路径通过 p0(...) 直接重建按钮容器，补充一次延迟兜底注入
+        try {
+            Method p0 = idleClass.getDeclaredMethod("p0", int.class,
+                    Class.forName("com.bytedance.common_biz.tool_bar.view.views.CandidateIdleView$e", true, targetLoader),
+                    String.class);
+            XposedBridge.hookMethod(p0, new XC_MethodHook() {
+                @Override
+                protected void afterHookedMethod(MethodHookParam param) {
+                    notifyIdleToolbar(param.thisObject);
+                }
+            });
+        } catch (Throwable error) {
+            Bridge.log("text edit p0 fallback hook skipped: " + error);
+        }
+        Class<?> imsClass = android.inputmethodservice.InputMethodService.class;
+        XposedBridge.hookMethod(imsClass.getMethod("onWindowHidden"), new XC_MethodHook() {
+            @Override
+            protected void afterHookedMethod(MethodHookParam param) {
+                closeTextEditPanel();
+            }
+        });
+        XposedBridge.hookMethod(imsClass.getMethod("onFinishInputView", boolean.class), new XC_MethodHook() {
+            @Override
+            protected void afterHookedMethod(MethodHookParam param) {
+                closeTextEditPanel();
+            }
+        });
+        Bridge.log("text edit panel hooks installed");
+    }
+
+    private static Object injectTextEditConfig(Object config) {
+        if (config == null || mTextEditInjectConfig == null) return config;
+        try {
+            Object result = mTextEditInjectConfig.invoke(null, config);
+            return result != null ? result : config;
+        } catch (Throwable error) {
+            Bridge.logError("text edit inject config", unwrap(error));
+            return config;
+        }
+    }
+
+    private static void notifyToolbarVisibility(Object[] args, boolean added) {
+        if (args == null || args.length == 0 || !(args[0] instanceof String)
+                || mTextEditVisibility == null) return;
+        try {
+            mTextEditVisibility.invoke(null, args[0], added);
+        } catch (Throwable error) {
+            Bridge.logError("text edit toolbar visibility", unwrap(error));
+        }
+    }
+
+    private static void notifyIdleToolbar(final Object idleView) {
+        if (idleView == null || mTextEditIdleRefreshed == null) return;
+        try {
+            mTextEditIdleRefreshed.invoke(null, idleView);
+        } catch (Throwable error) {
+            Bridge.logError("text edit toolbar inject", unwrap(error));
+        }
+        if (idleView instanceof View) {
+            final View view = (View) idleView;
+            view.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        if (mTextEditIdleRefreshed != null) mTextEditIdleRefreshed.invoke(null, view);
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }, 80L);
+        }
+    }
+
+    private static void closeTextEditPanel() {
+        try {
+            if (mTextEditCloseNow != null) mTextEditCloseNow.invoke(null);
+        } catch (Throwable ignored) {
+        }
     }
 
     // ---------------------------------------------------------------------
