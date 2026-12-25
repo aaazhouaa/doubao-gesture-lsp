@@ -80,6 +80,7 @@ public final class RuntimeBootstrap {
     private static Method mToolbarRebuild;
     private static Method mOnTouchEvent;
     private static Method mInvokeOriginalMethod;
+    private static Method mPlayKeyClick;
     private static Field mThemeKeyRectsField;
     private static Map<String, Rect> mThemeKeyRects;
     private static Field mPaintField;
@@ -278,6 +279,12 @@ public final class RuntimeBootstrap {
 
         mHandleSwipe = swipeManagerClass.getMethod("handleSwipe", int.class, int.class, int.class);
         mGetConfigValue = swipeManagerClass.getMethod("getConfigValue", String.class);
+        try {
+            Class<?> jniClass = Class.forName("com.bytedance.android.doubaoime.KeyboardJni", true, targetLoader);
+            mPlayKeyClick = jniClass.getMethod("PlayKeyClick", int.class, int.class);
+        } catch (Throwable ignored) {
+            mPlayKeyClick = null;
+        }
         mPlayTouchEffect = themeManagerClass.getMethod("playTouchEffect", View.class, int.class, int.class);
         mDrawSwipeLabel = themeManagerClass.getMethod("drawSwipeLabel", keyboardViewClass,
                 String.class, Rect.class);
@@ -626,7 +633,10 @@ public final class RuntimeBootstrap {
                 Bridge.setCurrentKeycode(state.code);
                 invokeHandleSwipe(2, touchX, touchY);
                 if (state.held) {
-                    // The host never saw DOWN, so there is nothing to cancel there.
+                    // The host never saw DOWN (selection protection), so replay the
+                    // key click feedback ourselves; otherwise swiping while text is
+                    // selected gives no sound/vibration at all.
+                    playHostKeyFeedback();
                     param.setResult(Boolean.TRUE);
                 } else {
                     replaceWithCancel(param, event);
@@ -712,6 +722,11 @@ public final class RuntimeBootstrap {
                 || "moveselect".equals(actionStringForKey(state.code))) return false;
         if (mInvokeOriginalMethod == null || mOnTouchEvent == null) return false;
         if (!hasSwipeDownAction(state.code)) return false;
+        // Holding DOWN is only needed when the host renders pinyin inside the
+        // editor; in candidate-bar mode the host's DOWN does not touch the
+        // editor, so letting it through keeps the native key feedback.
+        Boolean pinyinInEditor = Bridge.pinyinShownInEditor();
+        if (Boolean.FALSE.equals(pinyinInEditor)) return false;
         try {
             return Bridge.hasTextSelection();
         } catch (Throwable error) {
@@ -838,6 +853,16 @@ public final class RuntimeBootstrap {
             param.args[0] = cancel;
         } catch (Throwable error) {
             Bridge.logError("create cancel event", error);
+        }
+    }
+
+    private static void playHostKeyFeedback() {
+        if (mPlayKeyClick == null) return;
+        try {
+            // KeySound.KEYBOARD (2) + KeyVibrate.STANDARD (1), like a normal letter key.
+            mPlayKeyClick.invoke(null, 2, 1);
+        } catch (Throwable error) {
+            Bridge.logError("PlayKeyClick", unwrap(error));
         }
     }
 

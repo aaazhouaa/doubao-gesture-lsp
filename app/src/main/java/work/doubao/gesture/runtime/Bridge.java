@@ -50,6 +50,8 @@ public final class Bridge {
     private static volatile Method mStopAndCommit;
     private static volatile Method mGetService;
     private static volatile Method mGetInputConnection;
+    private static volatile Method mPinyinShownInEditor;
+    private static volatile boolean mPinyinShownInEditorChecked;
     private static volatile int kbdTypeCache = -2;
     private static volatile long kbdTypeAt;
     private static volatile boolean hasSwipeSymbols;
@@ -444,6 +446,36 @@ public final class Bridge {
             commit.invoke(ic, text, 1);
         } catch (Throwable error) {
             logError("commitText", unwrap(error));
+        }
+    }
+
+    /**
+     * Host's "显示在输入框" mode (pinyin preedit is applied to the editor, so the
+     * host's ACTION_DOWN handling rewrites the preedit and collapses the selection).
+     * Returns null when the host method cannot be resolved so callers can stay on
+     * the conservative hold path.
+     */
+    public static Boolean pinyinShownInEditor() {
+        try {
+            if (!mPinyinShownInEditorChecked) {
+                synchronized (Bridge.class) {
+                    if (!mPinyinShownInEditorChecked) {
+                        try {
+                            Class<?> c = Class.forName("com.bytedance.android.input.common.g",
+                                    true, RuntimeBootstrap.targetLoader());
+                            mPinyinShownInEditor = c.getMethod("g");
+                        } catch (Throwable ignored) {
+                            mPinyinShownInEditor = null;
+                        }
+                        mPinyinShownInEditorChecked = true;
+                    }
+                }
+            }
+            if (mPinyinShownInEditor == null) return null;
+            Object value = mPinyinShownInEditor.invoke(null);
+            return value instanceof Boolean ? (Boolean) value : null;
+        } catch (Throwable error) {
+            return null;
         }
     }
 

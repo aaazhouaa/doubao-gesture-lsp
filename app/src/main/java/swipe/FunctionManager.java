@@ -78,8 +78,8 @@ public class FunctionManager {
         ExtractedText extractedText = inputConnection.getExtractedText(new ExtractedTextRequest(), 0);
         String selectedText = null;
         if (extractedText != null && extractedText.text != null) {
-            int start = Math.max(0, extractedText.selectionStart);
-            int end = Math.min(extractedText.text.length(), extractedText.selectionEnd);
+            int start = selectionStart(extractedText);
+            int end = selectionEnd(extractedText);
             if (end > start) {
                 selectedText = extractedText.text.subSequence(start, end).toString();
             }
@@ -130,8 +130,8 @@ public class FunctionManager {
     }
 
     public static void Cut() {
-        int iMax;
-        int iMin;
+        int start;
+        int end;
         ClipboardManager clipboardManager;
         ImeService service = KeyboardJni.getService();
         if (service == null) {
@@ -153,13 +153,13 @@ public class FunctionManager {
         ExtractedText extractedText = currentInputConnection.getExtractedText(new ExtractedTextRequest(), 0);
         String string = null;
         if (extractedText == null || extractedText.text == null) {
-            iMax = -1;
-            iMin = -1;
+            start = -1;
+            end = -1;
         } else {
-            iMax = Math.max(0, extractedText.selectionStart);
-            iMin = Math.min(extractedText.text.length(), extractedText.selectionEnd);
-            if (iMin > iMax) {
-                string = extractedText.text.subSequence(iMax, iMin).toString();
+            start = selectionStart(extractedText);
+            end = selectionEnd(extractedText);
+            if (end > start) {
+                string = extractedText.text.subSequence(start, end).toString();
             }
         }
         if (string != null && string.length() != 0) {
@@ -167,15 +167,15 @@ public class FunctionManager {
             if (clipboardManager2 != null) {
                 clipboardManager2.setPrimaryClip(ClipData.newPlainText("translate", string));
             }
-            currentInputConnection.setSelection(iMax, iMin);
+            currentInputConnection.setSelection(start, end);
             currentInputConnection.commitText("", 1);
         }
         currentInputConnection.endBatchEdit();
     }
 
     public static void CutAll() {
-        int iMax;
-        int iMin;
+        int start;
+        int end;
         ClipboardManager clipboardManager;
         ImeService service = KeyboardJni.getService();
         if (service == null) {
@@ -199,13 +199,13 @@ public class FunctionManager {
             ExtractedText extractedText = currentInputConnection.getExtractedText(new ExtractedTextRequest(), 0);
             String string = null;
             if (extractedText == null || extractedText.text == null) {
-                iMax = -1;
-                iMin = -1;
+                start = -1;
+                end = -1;
             } else {
-                iMax = Math.max(0, extractedText.selectionStart);
-                iMin = Math.min(extractedText.text.length(), extractedText.selectionEnd);
-                if (iMin > iMax) {
-                    string = extractedText.text.subSequence(iMax, iMin).toString();
+                start = selectionStart(extractedText);
+                end = selectionEnd(extractedText);
+                if (end > start) {
+                    string = extractedText.text.subSequence(start, end).toString();
                 }
             }
             if (string != null && string.length() != 0) {
@@ -213,7 +213,7 @@ public class FunctionManager {
                 if (clipboardManager2 != null) {
                     clipboardManager2.setPrimaryClip(ClipData.newPlainText("translate", string));
                 }
-                currentInputConnection.setSelection(iMax, iMin);
+                currentInputConnection.setSelection(start, end);
                 currentInputConnection.commitText("", 1);
             }
         } else {
@@ -357,7 +357,7 @@ public class FunctionManager {
                 if (charSequenceCoerceToText2 == null) {
                     sIsWeChatPaste = false;
                 } else {
-                    sPasteStart = extractedText.selectionStart;
+                    sPasteStart = selectionStart(extractedText);
                     sPasteLength = charSequenceCoerceToText2.length();
                     sIsWeChatPaste = true;
                 }
@@ -866,6 +866,20 @@ public class FunctionManager {
 
     private static boolean preferAppClipboard(ImeService imeService) {
         return "com.tencent.mm".equals(pkgName(imeService));
+    }
+
+    private static int selectionStart(ExtractedText extractedText) {
+        int length = extractedText.text == null ? 0 : extractedText.text.length();
+        int a = Math.max(0, Math.min(length, extractedText.selectionStart));
+        int b = Math.max(0, Math.min(length, extractedText.selectionEnd));
+        return Math.min(a, b);
+    }
+
+    private static int selectionEnd(ExtractedText extractedText) {
+        int length = extractedText.text == null ? 0 : extractedText.text.length();
+        int a = Math.max(0, Math.min(length, extractedText.selectionStart));
+        int b = Math.max(0, Math.min(length, extractedText.selectionEnd));
+        return Math.max(a, b);
     }
 
     private static String readAllText(InputConnection inputConnection) {
