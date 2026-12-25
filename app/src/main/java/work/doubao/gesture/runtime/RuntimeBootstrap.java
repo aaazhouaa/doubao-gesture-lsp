@@ -86,6 +86,7 @@ public final class RuntimeBootstrap {
     private static Method mIsDarkMode;
     private static Method mMoveSelectStepMulti;
     private static final int MOVE_BATCH_INTERVAL_MS = 45;
+    private static final int MOVE_HOLD_MS = 180;
     private static final float MOVE_SPEED_REFERENCE_DP_PER_MS = 0.8f;
     private static final int MOVE_MAX_STEPS = 6;
     private static Field mThemeKeyRectsField;
@@ -636,29 +637,50 @@ public final class RuntimeBootstrap {
             float dy = y - state.startY;
             float absDx = Math.abs(dx);
             float absDy = Math.abs(dy);
-            String downAction = actionStringForKey(state.code);
-            if ("movecursor".equals(downAction) || "moveselect".equals(downAction)) {
-                float moveThreshold = Math.max(1f, configFloat(
-                        absDy >= absDx ? "move_threshold_ud" : "move_threshold_lr",
-                        absDy >= absDx ? 25f : 15f)) * view.getResources().getDisplayMetrics().density;
-                if (absDx >= moveThreshold || absDy >= moveThreshold) {
-                    state.consumed = true;
-                    boolean select = "moveselect".equals(downAction);
-                    state.direction = select
-                            ? TouchState.DIRECTION_MOVE_SELECT : TouchState.DIRECTION_MOVE_CURSOR;
-                    state.overlay = createMoveOverlay(view, select);
-                    state.moveLastX = state.startX;
-                    state.moveLastY = state.startY;
-                    state.moveLastTime = 0L;
-                    stepMoveOverlay(state, x, y, view.getResources().getDisplayMetrics().density,
-                            event.getEventTime());
-                    Bridge.setCurrentKeycode(state.code);
-                    replaceWithCancel(param, event);
-                    return;
-                }
-            }
             float threshold = Math.max(1f, configFloat("swipe_down_threshold", 30f))
                     * view.getResources().getDisplayMetrics().density;
+            String symbol = swipeSymbolFor(state.code);
+            if (!symbol.isEmpty() && dy < 0 && -dy >= threshold) {
+                state.consumed = true;
+                state.direction = TouchState.DIRECTION_UP_SYMBOL;
+                state.symbol = symbol;
+                Bridge.setCurrentKeycode(state.code);
+                if (state.held) {
+                    param.setResult(Boolean.TRUE);
+                } else {
+                    replaceWithCancel(param, event);
+                }
+                return;
+            }
+            String downAction = actionStringForKey(state.code);
+            if ("movecursor".equals(downAction) || "moveselect".equals(downAction)) {
+                boolean vertical = absDy >= absDx;
+                // Vertical drags (and upward drags on keys that have an up-swipe
+                // symbol) require a short press-and-hold; a quick flick is left to
+                // the up-swipe symbol / swipe handlers instead of starting select.
+                boolean needsHold = vertical || (!symbol.isEmpty() && dy < 0);
+                boolean heldLongEnough = event.getEventTime() - state.startTime >= MOVE_HOLD_MS;
+                if (!needsHold || heldLongEnough) {
+                    float moveThreshold = Math.max(1f, configFloat(
+                            vertical ? "move_threshold_ud" : "move_threshold_lr",
+                            vertical ? 25f : 15f)) * view.getResources().getDisplayMetrics().density;
+                    if (absDx >= moveThreshold || absDy >= moveThreshold) {
+                        state.consumed = true;
+                        boolean select = "moveselect".equals(downAction);
+                        state.direction = select
+                                ? TouchState.DIRECTION_MOVE_SELECT : TouchState.DIRECTION_MOVE_CURSOR;
+                        state.overlay = createMoveOverlay(view, select);
+                        state.moveLastX = state.startX;
+                        state.moveLastY = state.startY;
+                        state.moveLastTime = 0L;
+                        stepMoveOverlay(state, x, y, view.getResources().getDisplayMetrics().density,
+                                event.getEventTime());
+                        Bridge.setCurrentKeycode(state.code);
+                        replaceWithCancel(param, event);
+                        return;
+                    }
+                }
+            }
             if (dy > 0 && dy >= threshold) {
                 state.consumed = true;
                 state.direction = TouchState.DIRECTION_DOWN;
@@ -678,26 +700,31 @@ public final class RuntimeBootstrap {
                 }
                 return;
             }
-            if (dy < 0 && -dy >= threshold) {
-                String symbol = config("swipe_symbol_" + state.code);
-                if (!symbol.isEmpty() && !"none".equals(symbol)) {
-                    state.consumed = true;
-                    state.direction = TouchState.DIRECTION_UP_SYMBOL;
-                    state.symbol = symbol;
-                    Bridge.setCurrentKeycode(state.code);
-                    if (state.held) {
-                        param.setResult(Boolean.TRUE);
-                    } else {
-                        replaceWithCancel(param, event);
-                    }
-                    return;
-                }
-            }
             if (state.held) param.setResult(Boolean.TRUE);
             return;
         }
         if (action == MotionEvent.ACTION_UP) {
             boolean maySwitchBoard = state.code == 0;
+            if (!state.consumed && state.code != 0 && !state.multiTouch
+                    && !KeyMap.isNumberBoard(state.kbdType)) {
+                float upDy = y - state.startY;
+                float upThreshold = Math.max(1f, configFloat("swipe_down_threshold", 30f))
+                        * view.getResources().getDisplayMetrics().density;
+                String upSymbol = swipeSymbolFor(state.code);
+                if (!upSymbol.isEmpty() && upDy < 0 && -upDy >= upThreshold) {
+                    if (state.held) {
+                        param.setResult(Boolean.TRUE);
+                    } else {
+                        replaceWithCancel(param, event);
+                    }
+                    Bridge.stopInputAndCommitPinyin();
+                    Bridge.commitText(upSymbol);
+                    Bridge.resetCurrentKeycode();
+                    state.reset();
+                    if (maySwitchBoard) Bridge.invalidateKbdType();
+                    return;
+                }
+            }
             if (state.consumed) {
                 int direction = state.direction;
                 int code = state.code;
@@ -974,6 +1001,11 @@ public final class RuntimeBootstrap {
             }
         } catch (Throwable ignored) {
         }
+    }
+
+    private static String swipeSymbolFor(int code) {
+        String symbol = config("swipe_symbol_" + code);
+        return symbol != null && !symbol.isEmpty() && !"none".equals(symbol) ? symbol : "";
     }
 
     private static boolean hasSwipeDownAction(int code) {
