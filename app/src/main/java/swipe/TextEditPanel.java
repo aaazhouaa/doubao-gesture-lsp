@@ -408,36 +408,32 @@ public class TextEditPanel {
         if (w == 0 || h == 0) return;
         boolean dark = ThemeManager.isDarkMode();
         boolean selected = isOpen();
-        float density = res.getDisplayMetrics().density;
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeCap(Paint.Cap.ROUND);
         p.setStrokeJoin(Paint.Join.ROUND);
-        p.setColor(selected ? Color.rgb(110, 122, 255) : (dark ? 0xFFE8E8EE : 0xFF5B5968));
-        p.setStrokeWidth(1.8f * density);
-        float cx = w * 0.5f;
-        float cy = h * 0.5f;
-        float half = 8.5f * density;
+        p.setColor(selected ? Color.rgb(108, 122, 255) : (dark ? 0xFFD8D8DF : 0xFF808080));
+        float unit = Math.min(w, h);
+        p.setStrokeWidth(unit * 0.065f);
+        float cx = w * 0.5f, cy = h * 0.5f;
+        float half = unit * 0.28f;
         canvas.drawLine(cx, cy - half, cx, cy + half, p);
-        float cap = 3f * density;
+        float cap = unit * 0.085f;
         canvas.drawLine(cx - cap, cy - half, cx + cap, cy - half, p);
         canvas.drawLine(cx - cap, cy + half, cx + cap, cy + half, p);
-        float ax = 8.5f * density;
+        float outerX = unit * 0.33f;
+        float innerX = unit * 0.21f;
+        float tipY = unit * 0.12f;
         Path left = new Path();
-        left.moveTo(cx - ax, cy - 3.4f * density);
-        left.lineTo(cx - ax - 3.6f * density, cy);
-        left.lineTo(cx - ax, cy + 3.4f * density);
+        left.moveTo(cx - innerX, cy - tipY);
+        left.lineTo(cx - outerX, cy);
+        left.lineTo(cx - innerX, cy + tipY);
         Path right = new Path();
-        right.moveTo(cx + ax, cy - 3.4f * density);
-        right.lineTo(cx + ax + 3.6f * density, cy);
-        right.lineTo(cx + ax, cy + 3.4f * density);
+        right.moveTo(cx + innerX, cy - tipY);
+        right.lineTo(cx + outerX, cy);
+        right.lineTo(cx + innerX, cy + tipY);
         canvas.drawPath(left, p);
         canvas.drawPath(right, p);
-        if (selected) {
-            p.setStrokeWidth(1.4f * density);
-            p.setColor(Color.argb(170, 110, 122, 255));
-            canvas.drawCircle(cx, cy, Math.min(w, h) * 0.45f, p);
-        }
     }
 
     private static void drawGlyph(Canvas canvas, View view, String glyph) {
@@ -445,64 +441,115 @@ public class TextEditPanel {
         int h = view.getHeight();
         if (w == 0 || h == 0) return;
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setColor(ThemeManager.isDarkMode() ? 0xFFE0DFE8 : 0xFF6A6874);
+        boolean dark = isDarkTheme();
+        p.setColor(dark ? 0xFFF2F2F6 : 0xFF26262B);
         float density = view.getResources().getDisplayMetrics().density;
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(1.9f * density);
         p.setStrokeCap(Paint.Cap.ROUND);
         p.setStrokeJoin(Paint.Join.ROUND);
+        if ("up".equals(glyph) || "down".equals(glyph)
+                || "left".equals(glyph) || "right".equals(glyph)) {
+            drawSolidTriangle(canvas, w, h, glyph, p.getColor());
+            return;
+        }
+        p.setStyle(Paint.Style.STROKE);
+        float size = Math.min(w, h);
+        p.setStrokeWidth(Math.max(2f * density, size * 0.052f));
         if ("backspace".equals(glyph)) {
-            float left = w * 0.22f, right = w * 0.77f, top = h * 0.28f, bottom = h * 0.72f;
+            float iconW = size * 0.62f, iconH = size * 0.38f;
+            float left = (w - iconW) * 0.5f, right = left + iconW;
+            float top = (h - iconH) * 0.5f, bottom = top + iconH;
+            float tip = left + iconW * 0.32f;
             Path path = new Path();
-            path.moveTo(left, h * 0.5f);
-            path.lineTo(left + 6 * density, top);
-            path.lineTo(right, top);
-            path.lineTo(right, bottom);
-            path.lineTo(left + 6 * density, bottom);
+            float cy = h * 0.5f;
+            path.moveTo(tip, top + iconH * 0.06f);
+            path.lineTo(left + iconW * 0.04f, cy);
+            path.quadTo(left - iconW * 0.02f, cy + iconH * 0.05f, left + iconW * 0.05f, cy + iconH * 0.1f);
+            path.lineTo(tip, bottom - iconH * 0.06f);
+            path.lineTo(right - iconH * 0.3f, bottom);
+            path.quadTo(right, bottom, right, bottom - iconH * 0.3f);
+            path.lineTo(right, top + iconH * 0.3f);
+            path.quadTo(right, top, right - iconH * 0.3f, top);
             path.close();
             canvas.drawPath(path, p);
-            float mx1 = left + 11f * density, mx2 = mx1 + 6.5f * density;
-            canvas.drawLine(mx1, h * 0.42f, mx2, h * 0.58f, p);
-            canvas.drawLine(mx2, h * 0.42f, mx1, h * 0.58f, p);
+            float crossCx = (tip + right) * 0.5f + iconW * 0.03f;
+            float cross = iconH * 0.14f;
+            p.setStrokeWidth(Math.max(2f * density, Math.min(w, h) * 0.05f));
+            canvas.drawLine(crossCx - cross, cy - cross, crossCx + cross, cy + cross, p);
+            canvas.drawLine(crossCx + cross, cy - cross, crossCx - cross, cy + cross, p);
             return;
         }
         if ("return".equals(glyph)) {
+            float cx = w * 0.5f, cy = h * 0.5f;
+            float halfW = size * 0.21f;
+            float left = cx - halfW, right = cx + halfW;
+            float top = cy - size * 0.17f, bottom = cy + size * 0.16f;
+            float wing = size * 0.095f;
             Path path = new Path();
-            float left = w * 0.23f, right = w * 0.76f, top = h * 0.31f, bottom = h * 0.68f;
             path.moveTo(right, top);
             path.lineTo(right, bottom);
             path.lineTo(left, bottom);
-            path.lineTo(left + 6 * density, bottom - 5 * density);
             path.moveTo(left, bottom);
-            path.lineTo(left + 6 * density, bottom + 5 * density);
+            path.lineTo(left + wing, bottom - wing * 0.85f);
+            path.moveTo(left, bottom);
+            path.lineTo(left + wing, bottom + wing * 0.85f);
             canvas.drawPath(path, p);
+            return;
+        }
+        if ("space".equals(glyph)) {
+            float cx = w * 0.5f, cy = h * 0.5f;
+            float barW = size * 0.56f, barH = size * 0.23f;
+            float left = cx - barW * 0.5f, top = cy - barH * 0.5f;
+            android.graphics.RectF rect = new android.graphics.RectF(
+                    left, top, left + barW, top + barH);
+            canvas.drawRoundRect(rect, barH * 0.34f, barH * 0.34f, p);
             return;
         }
         if ("home".equals(glyph) || "end".equals(glyph)) {
             float dir = "home".equals(glyph) ? -1f : 1f;
             float cx = w * 0.5f, cy = h * 0.5f;
-            float barX = cx + dir * 7f * density;
-            canvas.drawLine(barX, cy - 7 * density, barX, cy + 7 * density, p);
+            float s = Math.min(w, h) * 0.15f;
+            float barX = cx + dir * s * 1.15f;
+            canvas.drawLine(barX, cy - s, barX, cy + s, p);
             Path arrow = new Path();
-      arrow.moveTo(cx + dir * 1.5f * density, cy - 4.5f * density);
-      arrow.lineTo(cx + dir * 6f * density, cy);
-      arrow.lineTo(cx + dir * 1.5f * density, cy + 4.5f * density);
+            arrow.moveTo(cx + dir * 0.2f * s, cy - s * 0.62f);
+            arrow.lineTo(cx + dir * s * 0.85f, cy);
+            arrow.lineTo(cx + dir * 0.2f * s, cy + s * 0.62f);
             canvas.drawPath(arrow, p);
-      canvas.drawLine(cx - dir * 2f * density, cy, cx + dir * 6f * density, cy, p);
+            canvas.drawLine(cx - dir * s * 0.4f, cy, cx + dir * s * 0.85f, cy, p);
             return;
         }
-        float cx = w * 0.5f, cy = h * 0.5f, s = 6f * density;
+    }
+
+    private static void drawSolidTriangle(Canvas canvas, int w, int h, String dir, int color) {
+        Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        fill.setStyle(Paint.Style.FILL_AND_STROKE);
+        fill.setColor(color);
+        fill.setStrokeJoin(Paint.Join.ROUND);
+        fill.setStrokeCap(Paint.Cap.ROUND);
+        float unit = Math.min(w, h);
+        fill.setStrokeWidth(unit * 0.11f);
+        float cx = w * 0.5f, cy = h * 0.5f;
+        float half = unit * 0.19f;
         Path path = new Path();
-        if ("up".equals(glyph)) {
-            path.moveTo(cx - s, cy + s * 0.6f); path.lineTo(cx, cy - s * 0.4f); path.lineTo(cx + s, cy + s * 0.6f);
-        } else if ("down".equals(glyph)) {
-            path.moveTo(cx - s, cy - s * 0.6f); path.lineTo(cx, cy + s * 0.4f); path.lineTo(cx + s, cy - s * 0.6f);
-        } else if ("left".equals(glyph)) {
-            path.moveTo(cx + s * 0.6f, cy - s); path.lineTo(cx - s * 0.4f, cy); path.lineTo(cx + s * 0.6f, cy + s);
+        if ("up".equals(dir)) {
+            path.moveTo(cx, cy - half);
+            path.lineTo(cx + half * 1.15f, cy + half * 0.8f);
+            path.lineTo(cx - half * 1.15f, cy + half * 0.8f);
+        } else if ("down".equals(dir)) {
+            path.moveTo(cx, cy + half);
+            path.lineTo(cx + half * 1.15f, cy - half * 0.8f);
+            path.lineTo(cx - half * 1.15f, cy - half * 0.8f);
+        } else if ("left".equals(dir)) {
+            path.moveTo(cx - half, cy);
+            path.lineTo(cx + half * 0.8f, cy - half * 1.15f);
+            path.lineTo(cx + half * 0.8f, cy + half * 1.15f);
         } else {
-            path.moveTo(cx - s * 0.6f, cy - s); path.lineTo(cx + s * 0.4f, cy); path.lineTo(cx - s * 0.6f, cy + s);
+            path.moveTo(cx + half, cy);
+            path.lineTo(cx - half * 0.8f, cy - half * 1.15f);
+            path.lineTo(cx - half * 0.8f, cy + half * 1.15f);
         }
-        canvas.drawPath(path, p);
+        path.close();
+        canvas.drawPath(path, fill);
     }
 
     private static class GlyphView extends View {
@@ -868,38 +915,75 @@ public class TextEditPanel {
         holder.setClickable(true);
         holder.setFocusable(true);
 
-        LinearLayout body = new LinearLayout(context);
-        body.setOrientation(LinearLayout.HORIZONTAL);
-        body.setGravity(Gravity.CENTER_VERTICAL);
-        body.setPadding(dp(context, 14), dp(context, 12), dp(context, 14), dp(context, 12));
-        holder.addView(body, new FrameLayout.LayoutParams(-1, -1));
+        int outerH = dp(context, 14);
+        int outerV = dp(context, 10);
+        LinearLayout upper = horizontalRow(context);
+        LinearLayout bottomRow = horizontalRow(context);
+        PanelColumnLayout column = new PanelColumnLayout(context, upper, bottomRow, 3, KEY_GAP_DP);
+        column.setPadding(outerH, outerV, outerH, outerV);
+        holder.addView(column, new FrameLayout.LayoutParams(-1, -1));
 
         FrameLayout padArea = new FrameLayout(context);
-        LinearLayout.LayoutParams padLp = new LinearLayout.LayoutParams(0, -1, 1.06f);
-        padLp.setMargins(dp(context, 4), dp(context, 4), dp(context, 8), dp(context, 4));
-        body.addView(padArea, padLp);
+        LinearLayout.LayoutParams padLp = new LinearLayout.LayoutParams(0, -1, PAD_WIDTH_WEIGHT);
+        padLp.rightMargin = dp(context, PAD_SIDE_GAP_DP);
+        upper.addView(padArea, padLp);
+        buildDirectionPad(context, padArea);
 
+        LinearLayout rightGrid = new LinearLayout(context);
+        rightGrid.setOrientation(LinearLayout.VERTICAL);
+        upper.addView(rightGrid, new LinearLayout.LayoutParams(0, -1, 1f));
+        addKeyRow(context, rightGrid, buildTextCell(context, "全选", new Runnable() {
+            public void run() { selectAll(); }
+        }), buildIconCell(context, "backspace", "删除，上滑清空", true, new Runnable() {
+            public void run() { backspace(); }
+        }, new Runnable() {
+            public void run() { deleteAll(); }
+        }));
+        addKeyRow(context, rightGrid, buildTextCell(context, "复制", new Runnable() {
+            public void run() { copySelection(); }
+        }), buildIconCell(context, "space", "空格", true, new Runnable() {
+            public void run() { inputSpace(); }
+        }));
+        addKeyRow(context, rightGrid, buildTextCell(context, "粘贴", new Runnable() {
+            public void run() { paste(); }
+        }), buildIconCell(context, "return", "回车", false, new Runnable() {
+            public void run() { newline(); }
+        }));
+
+        LinearLayout leftBottom = horizontalRow(context);
+        LinearLayout.LayoutParams leftBottomLp = new LinearLayout.LayoutParams(0, -1, PAD_WIDTH_WEIGHT);
+        leftBottomLp.rightMargin = dp(context, PAD_SIDE_GAP_DP);
+        bottomRow.addView(leftBottom, leftBottomLp);
+        addRowCells(context, leftBottom, buildTextCell(context, "开头", new Runnable() {
+            public void run() { moveLineEdge(true); }
+        }), buildTextCell(context, "结尾", new Runnable() {
+            public void run() { moveLineEdge(false); }
+        }));
+
+        LinearLayout rightBottom = horizontalRow(context);
+        bottomRow.addView(rightBottom, new LinearLayout.LayoutParams(0, -1, 1f));
+        addRowCells(context, rightBottom, buildTextCell(context, "剪切", new Runnable() {
+            public void run() { cutSelection(); }
+        }), buildTextCell(context, "剪贴板", new Runnable() {
+            public void run() { toggleClipboardPanel(); }
+        }));
+        return holder;
+    }
+
+    private static final float PAD_WIDTH_WEIGHT = 1.42f;
+    private static final float PAD_SIDE_GAP_DP = 10f;
+    private static final float KEY_GAP_DP = 6f;
+
+    private static void buildDirectionPad(Context context, FrameLayout padArea) {
         int padSize = dp(context, 170);
         FrameLayout padViewport = new ScaledSquareLayout(context, padSize);
         padArea.addView(padViewport, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
         FrameLayout padStage = new FrameLayout(context);
         padViewport.addView(padStage, new FrameLayout.LayoutParams(padSize, padSize, Gravity.CENTER));
 
-        View ring = new View(context) {
-            @Override
-            protected void onDraw(Canvas canvas) {
-                int w = getWidth(), h = getHeight();
-                if (w == 0 || h == 0) return;
-                float cx = w * 0.5f, cy = h * 0.51f;
-                float radius = Math.min(w * 0.49f, h * 0.44f);
-                Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(dp(context, 1));
-                paint.setColor(ThemeManager.isDarkMode() ? 0x2EFFFFFF : 0x1A000000);
-                canvas.drawCircle(cx, cy, radius, paint);
-            }
-        };
-        padStage.addView(ring, new FrameLayout.LayoutParams(-1, -1));
+        View disc = new PadDiscView(context);
+        FrameLayout.LayoutParams discLp = new FrameLayout.LayoutParams(padSize, padSize, Gravity.CENTER);
+        padStage.addView(disc, discLp);
 
         addArrowZone(context, padStage, "up", Gravity.TOP | Gravity.CENTER_HORIZONTAL, new Runnable() {
             public void run() { moveVertical(true); }
@@ -914,66 +998,45 @@ public class TextEditPanel {
             public void run() { moveHorizontal(false); }
         });
 
-        LinearLayout centerCircle = new LinearLayout(context);
-        centerCircle.setOrientation(LinearLayout.VERTICAL);
-        centerCircle.setGravity(Gravity.CENTER);
+        FrameLayout centerCircle = new FrameLayout(context);
         selectLabel = new TextView(context);
         selectLabel.setText("选择");
-        selectLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        selectLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         selectLabel.setGravity(Gravity.CENTER);
-        centerCircle.addView(selectLabel, new LinearLayout.LayoutParams(-2, -2));
+        centerCircle.addView(selectLabel, new FrameLayout.LayoutParams(
+                -2, -2, Gravity.CENTER));
         centerCircle.setClickable(true);
         centerCircle.setFocusable(true);
+        centerCircle.setContentDescription("选择模式");
         centerCircle.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 vibrate();
                 toggleSelectMode();
-                styleSelectCenter(centerCircle);
+                refreshSelectCenter(centerCircle);
             }
         });
-        int centerSize = dp(context, 66);
-        FrameLayout.LayoutParams centerLp = new FrameLayout.LayoutParams(centerSize, centerSize, Gravity.CENTER);
+        int centerSize = dp(context, 72);
+        FrameLayout.LayoutParams centerLp = new FrameLayout.LayoutParams(
+                centerSize, centerSize, Gravity.CENTER);
         padStage.addView(centerCircle, centerLp);
         selectCenterView = centerCircle;
-        styleSelectCenter(centerCircle);
+        refreshSelectCenter(centerCircle);
+    }
 
-        int smallSize = dp(context, 44);
-        FrameLayout homeBtn = createCircleIconButton(context, "home", new Runnable() {
-            public void run() { moveLineEdge(true); }
-        });
-        FrameLayout.LayoutParams homeLp = new FrameLayout.LayoutParams(smallSize, smallSize, Gravity.BOTTOM | Gravity.START);
-        padStage.addView(homeBtn, homeLp);
-        FrameLayout endBtn = createCircleIconButton(context, "end", new Runnable() {
-            public void run() { moveLineEdge(false); }
-        });
-        FrameLayout.LayoutParams endLp = new FrameLayout.LayoutParams(smallSize, smallSize, Gravity.BOTTOM | Gravity.END);
-        padStage.addView(endBtn, endLp);
+    private static final class PadDiscView extends View {
+        PadDiscView(Context context) {
+            super(context);
+        }
 
-        LinearLayout rightCol = new LinearLayout(context);
-        rightCol.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams rightLp = new LinearLayout.LayoutParams(0, -1, 1f);
-        rightLp.leftMargin = dp(context, 8);
-        body.addView(rightCol, rightLp);
-
-        addGridRow(context, rightCol, buildTextCell(context, "全选", new Runnable() {
-            public void run() { selectAll(); }
-        }), buildIconCell(context, "backspace", "删除，上滑清空", true, new Runnable() {
-            public void run() { backspace(); }
-        }, new Runnable() {
-            public void run() { deleteAll(); }
-        }));
-        addGridRow(context, rightCol, buildTextCell(context, "复制", new Runnable() {
-            public void run() { copySelection(); }
-        }), buildIconCell(context, "return", "换行", false, new Runnable() {
-            public void run() { newline(); }
-        }));
-        addGridRow(context, rightCol, buildTextCell(context, "粘贴", new Runnable() {
-            public void run() { paste(); }
-        }), buildTextCell(context, "剪贴板", new Runnable() {
-            public void run() { toggleClipboardPanel(); }
-        }));
-        return holder;
+        @Override
+        protected void onDraw(Canvas canvas) {
+            float w = getWidth(), h = getHeight();
+            if (w == 0 || h == 0) return;
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            p.setColor(cardColor(getContext()));
+            canvas.drawCircle(w * 0.5f, h * 0.5f, Math.min(w, h) * 0.49f, p);
+        }
     }
 
     private static boolean isLandscapeLayout(Context context) {
@@ -989,22 +1052,25 @@ public class TextEditPanel {
 
         LinearLayout grid = new LinearLayout(context);
         grid.setOrientation(LinearLayout.VERTICAL);
-        grid.setPadding(dp(context, 14), dp(context, 12), dp(context, 14), dp(context, 12));
-        holder.addView(grid, new FrameLayout.LayoutParams(-1, -1));
+        int outerH = dp(context, 10);
+        int outerV = dp(context, 6);
+        LinearLayout column = new LinearLayout(context);
+        column.setOrientation(LinearLayout.VERTICAL);
+        column.addView(grid, new LinearLayout.LayoutParams(-1, -1));
+        column.setPadding(outerH, outerV, outerH, outerV);
+        holder.addView(column, new FrameLayout.LayoutParams(-1, -1));
 
-        addGridRow(context, grid,
-                buildIconCell(context, "home", "移到开头", false, new Runnable() {
-                    public void run() { moveLineEdge(true); }
-                }),
+        addLandscapeRow(context, grid, new float[]{1, 1, 1, 1, 1, 1},
+                buildBlankCell(context),
                 buildIconCell(context, "up", "向上移动", true, new Runnable() {
                     public void run() { moveVertical(true); }
                 }),
-                buildIconCell(context, "end", "移到末尾", false, new Runnable() {
-                    public void run() { moveLineEdge(false); }
-                }),
-                buildSelectCell(context),
+                buildBlankCell(context),
                 buildTextCell(context, "全选", new Runnable() {
                     public void run() { selectAll(); }
+                }),
+                buildTextCell(context, "复制", new Runnable() {
+                    public void run() { copySelection(); }
                 }),
                 buildIconCell(context, "backspace", "删除，上滑清空", true, new Runnable() {
                     public void run() { backspace(); }
@@ -1012,26 +1078,101 @@ public class TextEditPanel {
                     public void run() { deleteAll(); }
                 }));
 
-        addGridRow(context, grid,
+        addLandscapeRow(context, grid, new float[]{1, 1, 1, 1, 1, 1},
                 buildIconCell(context, "left", "向左移动", true, new Runnable() {
                     public void run() { moveHorizontal(true); }
                 }),
-                buildIconCell(context, "down", "向下移动", true, new Runnable() {
-                    public void run() { moveVertical(false); }
-                }),
+                buildSelectCell(context),
                 buildIconCell(context, "right", "向右移动", true, new Runnable() {
                     public void run() { moveHorizontal(false); }
+                }),
+                buildTextCell(context, "剪切", new Runnable() {
+                    public void run() { cutSelection(); }
                 }),
                 buildTextCell(context, "粘贴", new Runnable() {
                     public void run() { paste(); }
                 }),
-                buildTextCell(context, "复制", new Runnable() {
-                    public void run() { copySelection(); }
+                buildTextCell(context, "回车", new Runnable() {
+                    public void run() { newline(); }
+                }));
+
+        addLandscapeRow(context, grid, new float[]{1, 1, 1, 2, 1},
+                buildIconCell(context, "home", "移到开头", false, new Runnable() {
+                    public void run() { moveLineEdge(true); }
+                }),
+                buildIconCell(context, "down", "向下移动", true, new Runnable() {
+                    public void run() { moveVertical(false); }
+                }),
+                buildIconCell(context, "end", "移到末尾", false, new Runnable() {
+                    public void run() { moveLineEdge(false); }
+                }),
+                buildTextCell(context, "空格", true, new Runnable() {
+                    public void run() { inputSpace(); }
                 }),
                 buildTextCell(context, "剪贴板", new Runnable() {
                     public void run() { toggleClipboardPanel(); }
                 }));
         return holder;
+    }
+
+    private static View buildBlankCell(Context context) {
+        View view = new View(context);
+        view.setClickable(false);
+        view.setFocusable(false);
+        return view;
+    }
+
+    private static void addLandscapeRow(Context context, LinearLayout grid,
+                                        float[] spans, View... cells) {
+        LandscapeRowLayout row = new LandscapeRowLayout(context, spans);
+        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, 0, 1f);
+        rowLp.topMargin = grid.getChildCount() == 0 ? 0 : dp(context, KEY_GAP_DP);
+        grid.addView(row, rowLp);
+        for (int i = 0; i < cells.length; i++) {
+            row.addView(cells[i], new ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+    }
+
+    private static final class LandscapeRowLayout extends ViewGroup {
+        private final float[] spans;
+        private final int[] measuredWidths = new int[8];
+
+        LandscapeRowLayout(Context context, float[] spans) {
+            super(context);
+            this.spans = spans;
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            int width = MeasureSpec.getSize(widthMeasureSpec);
+            int height = MeasureSpec.getSize(heightMeasureSpec);
+            int gap = dp(getContext(), KEY_GAP_DP);
+            float totalSpan = 0f;
+            for (float s : spans) totalSpan += s;
+            for (int i = 0; i < getChildCount() && i < spans.length; i++) {
+                float spanRatio = spans[i] / totalSpan;
+                int extraGap = Math.round((spans[i] - 1f) * gap);
+                int measuredWidth = Math.max(0,
+                        Math.round((width - gap * 5f) * spanRatio) + extraGap);
+                measuredWidths[i] = measuredWidth;
+                getChildAt(i).measure(
+                        MeasureSpec.makeMeasureSpec(measuredWidth, MeasureSpec.EXACTLY),
+                        MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
+            }
+            setMeasuredDimension(width, height);
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+            int gap = dp(getContext(), KEY_GAP_DP);
+            int x = 0;
+            for (int i = 0; i < getChildCount() && i < spans.length; i++) {
+                int w = measuredWidths[i];
+                getChildAt(i).layout(x, 0, x + w, bottom - top);
+                x += w + gap;
+            }
+        }
     }
 
     private static final class ScaledSquareLayout extends FrameLayout {
@@ -1071,6 +1212,52 @@ public class TextEditPanel {
         }
     }
 
+    private static final class PanelColumnLayout extends LinearLayout {
+        private final View upper;
+        private final View bottomRow;
+        private final int upperRows;
+        private final int gapPx;
+
+        PanelColumnLayout(Context context, View upper, View bottomRow, int upperRows, float gapDp) {
+            super(context);
+            this.upper = upper;
+            this.bottomRow = bottomRow;
+            this.upperRows = upperRows;
+            this.gapPx = dp(context, gapDp);
+            setOrientation(VERTICAL);
+            addView(upper, new LayoutParams(-1, -2));
+            addView(bottomRow, new LayoutParams(-1, -2));
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            int width = MeasureSpec.getSize(widthMeasureSpec);
+            int height = MeasureSpec.getSize(heightMeasureSpec);
+            int innerWidth = Math.max(0, width - getPaddingLeft() - getPaddingRight());
+            int innerHeight = Math.max(0, height - getPaddingTop() - getPaddingBottom());
+            int totalRows = upperRows + 1;
+            int rowHeight = Math.max(0, (innerHeight - totalRows * gapPx + gapPx) / totalRows);
+            int upperHeight = upperRows * rowHeight + (upperRows - 1) * gapPx;
+            upper.measure(MeasureSpec.makeMeasureSpec(innerWidth, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(upperHeight, MeasureSpec.EXACTLY));
+            bottomRow.measure(MeasureSpec.makeMeasureSpec(innerWidth, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(rowHeight, MeasureSpec.EXACTLY));
+            setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec),
+                    MeasureSpec.getSize(heightMeasureSpec));
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+            int innerLeft = getPaddingLeft();
+            int upperWidth = innerLeft + (right - left - getPaddingLeft() - getPaddingRight());
+            upper.layout(innerLeft, getPaddingTop(), upperWidth,
+                    getPaddingTop() + upper.getMeasuredHeight());
+            int bottomTop = getPaddingTop() + upper.getMeasuredHeight() + gapPx;
+            bottomRow.layout(innerLeft, bottomTop, upperWidth,
+                    bottomTop + bottomRow.getMeasuredHeight());
+        }
+    }
+
     private static void addArrowZone(Context context, FrameLayout parent, String dir, int gravity, Runnable action) {
         FrameLayout box = new FrameLayout(context);
         GlyphView icon = new GlyphView(context, dir);
@@ -1078,36 +1265,66 @@ public class TextEditPanel {
         box.setClickable(true);
         box.setFocusable(true);
         bindAction(box, true, action);
-        int size = dp(context, 48);
+        int size = dp(context, 52);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(size, size, gravity);
-        if (gravity == (Gravity.TOP | Gravity.CENTER_HORIZONTAL)) lp.topMargin = dp(context, 14);
-        if (gravity == (Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL)) lp.bottomMargin = dp(context, 12);
-        if (gravity == (Gravity.START | Gravity.CENTER_VERTICAL)) lp.leftMargin = dp(context, 12);
-        if (gravity == (Gravity.END | Gravity.CENTER_VERTICAL)) lp.rightMargin = dp(context, 12);
+        if (gravity == (Gravity.TOP | Gravity.CENTER_HORIZONTAL)) lp.topMargin = dp(context, 9);
+        if (gravity == (Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL)) lp.bottomMargin = dp(context, 9);
+        if (gravity == (Gravity.START | Gravity.CENTER_VERTICAL)) lp.leftMargin = dp(context, 9);
+        if (gravity == (Gravity.END | Gravity.CENTER_VERTICAL)) lp.rightMargin = dp(context, 9);
         parent.addView(box, lp);
     }
 
     private static void applySurfaceColor(View view) {
-        view.setBackgroundColor(ThemeManager.isDarkMode() ? 0xFF202026 : 0xFFF8F8FA);
+        view.setBackgroundColor(isDarkTheme() ? 0xFF171A1F : 0xFFEFF3F6);
     }
 
-    private static void addGridRow(Context context, LinearLayout parent, View... cells) {
+    private static void addKeyRow(Context context, LinearLayout parent, View... cells) {
+        addGridRow(context, parent, KEY_GAP_DP, cells);
+    }
+
+    private static LinearLayout horizontalRow(Context context) {
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        return row;
+    }
+
+    private static void addRowCells(Context context, LinearLayout row, View... cells) {
+        for (int i = 0; i < cells.length; i++) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f);
+            if (i > 0) lp.leftMargin = dp(context, KEY_GAP_DP * 0.5f);
+            if (i < cells.length - 1) lp.rightMargin = dp(context, KEY_GAP_DP * 0.5f);
+            row.addView(cells[i], lp);
+        }
+    }
+
+    private static void addGridRow(Context context, LinearLayout parent, float gapDp, View... cells) {
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, 0, 1f);
-        rowLp.topMargin = parent.getChildCount() == 0 ? 0 : dp(context, 8);
+        rowLp.topMargin = parent.getChildCount() == 0 ? 0 : dp(context, gapDp);
         parent.addView(row, rowLp);
         for (int i = 0; i < cells.length; i++) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f);
-            if (i > 0) lp.leftMargin = dp(context, 4);
-            if (i < cells.length - 1) lp.rightMargin = dp(context, 4);
+            if (i > 0) lp.leftMargin = dp(context, gapDp * 0.5f);
+            if (i < cells.length - 1) lp.rightMargin = dp(context, gapDp * 0.5f);
             row.addView(cells[i], lp);
         }
     }
 
     private static TextView buildTextCell(Context context, String text, Runnable action) {
+        return buildTextCell(context, text, false, action);
+    }
+
+    private static TextView buildTextCell(Context context, String text, boolean repeatable, Runnable action) {
         TextView tv = createTextCell(context, text);
-        bindAction(tv, false, action);
+        bindAction(tv, repeatable, action);
+        return tv;
+    }
+
+    private static TextView buildTextCell(Context context, String text, String desc,
+                                          boolean repeatable, Runnable action) {
+        TextView tv = buildTextCell(context, text, repeatable, action);
+        tv.setContentDescription(desc);
         return tv;
     }
 
@@ -1130,9 +1347,9 @@ public class TextEditPanel {
     private static TextView createTextCell(Context context, String text) {
         TextView tv = new TextView(context);
         tv.setText(text);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         tv.setGravity(Gravity.CENTER);
-        tv.setTextColor(ThemeManager.isDarkMode() ? 0xFFEAEAF0 : 0xFF666571);
+        tv.setTextColor(isDarkTheme() ? 0xFFF2F2F6 : 0xFF1F1F24);
         tv.setClickable(true);
         styleCard(tv, context, false);
         return tv;
@@ -1152,54 +1369,73 @@ public class TextEditPanel {
         return box;
     }
 
-    private static FrameLayout createCircleIconButton(Context context, String glyph, Runnable action) {
-        FrameLayout box = new FrameLayout(context);
-        GlyphView icon = new GlyphView(context, glyph);
-        icon.setBackground(circleBackground(context));
-        box.addView(icon, new FrameLayout.LayoutParams(-1, -1));
-        box.setClickable(true);
-        bindAction(box, false, action);
-        return box;
-    }
-
-    private static GradientDrawable circleBackground(Context context) {
-        GradientDrawable bg = new GradientDrawable();
-        bg.setShape(GradientDrawable.OVAL);
-        bg.setColor(ThemeManager.isDarkMode() ? 0xFF2B2B33 : 0xFFF8F8FA);
-        bg.setStroke(dp(context, 1), ThemeManager.isDarkMode() ? 0x26FFFFFF : 0x14000000);
-        return bg;
-    }
-
     private static void styleCard(View view, Context context, boolean active) {
         GradientDrawable gd = new GradientDrawable();
-        gd.setCornerRadius(dp(context, 8));
+        gd.setCornerRadius(dp(context, 11));
         if (active) {
             gd.setColor(Color.rgb(108, 122, 255));
         } else {
-            gd.setColor(ThemeManager.isDarkMode() ? 0xFF2B2B33 : 0xFFFFFFFF);
-            gd.setStroke(dp(context, 1), ThemeManager.isDarkMode() ? 0x24FFFFFF : 0x14000000);
+            gd.setColor(cardColor(context));
         }
         view.setBackground(gd);
     }
 
+    private static int cardColor(Context context) {
+        return isDarkTheme() ? 0xFF2A2E36 : Color.WHITE;
+    }
+
     private static void styleSelectCenter(View view) {
-        Context context = view.getContext();
+        refreshSelectCenter(view);
+    }
+
+    private static void refreshSelectCenter(View view) {
         if (view instanceof TextView) {
-            styleCard(view, context, selectMode);
+            styleCard(view, view.getContext(), selectMode);
             if (selectLabel != null) {
                 selectLabel.setTextColor(selectMode ? Color.WHITE
-                        : (ThemeManager.isDarkMode() ? 0xFFEAEAF0 : 0xFF666571));
+                        : (isDarkTheme() ? 0xFFF2F2F6 : 0xFF1F1F24));
             }
             return;
         }
-        GradientDrawable gd = new GradientDrawable();
-        gd.setShape(GradientDrawable.OVAL);
-        gd.setColor(selectMode ? Color.rgb(108, 122, 255) : (ThemeManager.isDarkMode() ? 0xFF2B2B33 : 0xFFF8F8FA));
-        gd.setStroke(dp(context, 1), selectMode ? Color.rgb(108, 122, 255) : (ThemeManager.isDarkMode() ? 0x2EFFFFFF : 0x1A000000));
-        view.setBackground(gd);
-        if (selectLabel != null) {
-            selectLabel.setTextColor(selectMode ? Color.WHITE : (ThemeManager.isDarkMode() ? 0xFFDDDAE2 : 0xFF6B6A75));
+        view.setBackground(null);
+        SelectCircleView ring = (SelectCircleView) view.getTag();
+        if (ring == null) {
+            ring = new SelectCircleView(view.getContext());
+            view.setTag(ring);
+            ((ViewGroup) view).addView(ring, 0, new FrameLayout.LayoutParams(-1, -1));
         }
+        ring.invalidate();
+        if (selectLabel != null) {
+            selectLabel.setTextColor(selectMode ? Color.WHITE
+                    : (isDarkTheme() ? 0xFFF2F2F6 : 0xFF1F1F24));
+        }
+    }
+
+    private static final class SelectCircleView extends View {
+        SelectCircleView(Context context) {
+            super(context);
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            int w = getWidth(), h = getHeight();
+            if (w == 0 || h == 0) return;
+            Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+            float cx = w * 0.5f, cy = h * 0.5f, radius = Math.min(w, h) * 0.5f;
+            if (!selectMode) {
+                fill.setColor(isDarkTheme() ? 0xFF20242B : 0xFFEEF2F5);
+                canvas.drawCircle(cx, cy, radius, fill);
+                fill.setColor(cardColor(getContext()));
+                canvas.drawCircle(cx, cy, radius - dp(getContext(), 5), fill);
+            } else {
+                fill.setColor(Color.rgb(108, 122, 255));
+                canvas.drawCircle(cx, cy, radius, fill);
+            }
+        }
+    }
+
+    private static boolean isDarkTheme() {
+        return ThemeManager.isDarkMode();
     }
 
     private static void bindAction(View view, final boolean repeatable, final Runnable action) {
@@ -1303,10 +1539,11 @@ public class TextEditPanel {
         }
     }
 
-    private static void sendKey(InputConnection ic, int keyCode, int meta) {
+    private static boolean sendKey(InputConnection ic, int keyCode, int meta) {
         long now = SystemClock.uptimeMillis();
-        ic.sendKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0, meta));
-        ic.sendKeyEvent(new KeyEvent(now, now + 8, KeyEvent.ACTION_UP, keyCode, 0, meta));
+        boolean down = ic.sendKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0, meta));
+        boolean up = ic.sendKeyEvent(new KeyEvent(now, now + 8, KeyEvent.ACTION_UP, keyCode, 0, meta));
+        return down && up;
     }
 
     private static void toggleSelectMode() {
@@ -1379,7 +1616,7 @@ public class TextEditPanel {
         });
         if (selectMode) {
             selectMode = false;
-            if (selectCenterView != null) styleSelectCenter(selectCenterView);
+            if (selectCenterView != null) refreshSelectCenter(selectCenterView);
         }
     }
 
@@ -1430,9 +1667,24 @@ public class TextEditPanel {
         withIc(new IcAction() {
             @Override
             public void run(InputConnection ic) {
-                ic.commitText("\n", 1);
+                if (!sendKey(ic, KeyEvent.KEYCODE_ENTER, 0)) {
+                    ic.commitText("\n", 1);
+                }
             }
         });
+    }
+
+    private static void inputSpace() {
+        withIc(new IcAction() {
+            @Override
+            public void run(InputConnection ic) {
+                ic.commitText(" ", 1);
+            }
+        });
+    }
+
+    private static void cutSelection() {
+        FunctionManager.Cut();
     }
 
     private static void paste() {

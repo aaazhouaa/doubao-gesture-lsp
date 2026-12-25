@@ -39,8 +39,16 @@ public class TextEditPanelTest {
         assertTrue(code.contains("content.setScaleX(scale)"));
         assertTrue(code.contains("isLandscapeLayout(context)"));
         assertTrue(code.contains("buildLandscapePanelContent(context)"));
-        assertTrue(code.contains("addGridRow(context, grid,"));
         assertTrue(code.contains("buildSelectCell(context)"));
+        assertTrue(code.contains("buildDirectionPad(context, padArea)"));
+        assertTrue(code.contains("\"全选\""));
+        assertTrue(code.contains("\"空格\""));
+        assertTrue(code.contains("inputSpace()"));
+        assertTrue(code.contains("KEYCODE_ENTER"));
+        assertTrue(code.contains("\"剪切\""));
+        assertTrue(code.contains("cutSelection()"));
+        assertTrue(code.contains("FunctionManager.Cut()"));
+        assertTrue(code.contains("\"剪贴板\""));
     }
 
     @Test
