@@ -50,12 +50,35 @@ public final class KeyMap {
                 ignored -> new ConcurrentHashMap<>());
         Rect old = map.get(normalized);
         if (old != null && old.equals(rect)) return;
+        if (old != null && isKeyPreviewOverlay(old, rect)) return;
         Rect copy = new Rect(rect);
         // Always keep the newest rectangle.  Keyboard views can be recreated
         // or resized after a commit; retaining an older, larger rectangle made
         // gestures and labels vanish after the first successful swipe.
         map.put(normalized, copy);
         RuntimeBootstrap.publishThemeKey(kbdType, normalized, copy);
+    }
+
+    /**
+     * Key preview / touch-tip bubbles are drawn through the same drawText path
+     * with the pressed key's caption, but the bubble sits above the key.  Letting
+     * that rect replace the recorded key would make findKeyRect()/lookup() pick
+     * the bubble for neighbouring keys (their swipe labels vanish).
+     */
+    private static boolean isKeyPreviewOverlay(Rect old, Rect candidate) {
+        if (candidate.centerY() >= old.centerY()) return false;
+        long oldArea = area(old);
+        if (oldArea <= 0) return false;
+        return intersectionArea(old, candidate) * 2L < oldArea;
+    }
+
+    private static long intersectionArea(Rect a, Rect b) {
+        int left = Math.max(a.left, b.left);
+        int top = Math.max(a.top, b.top);
+        int right = Math.min(a.right, b.right);
+        int bottom = Math.min(a.bottom, b.bottom);
+        if (right <= left || bottom <= top) return 0L;
+        return (long) (right - left) * (bottom - top);
     }
 
     public static int lookup(int kbdType, int x, int y) {

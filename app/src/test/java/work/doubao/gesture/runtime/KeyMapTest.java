@@ -45,6 +45,17 @@ public class KeyMapTest {
     }
 
     @Test
+    public void keyPreviewBubbleRectDoesNotReplaceKeyRect() {
+        KeyMap.record(0, "s", new Rect(400, 500, 500, 620), 1000, 800);
+        // Touch-tip bubble drawn above the pressed key with the same caption.
+        KeyMap.record(0, "s", new Rect(390, 360, 510, 510), 1000, 800);
+
+        assertEquals('S', KeyMap.lookup(0, 450, 560));
+        assertEquals(0, KeyMap.lookup(0, 450, 380));
+        assertEquals('S', KeyMap.ownerAt(0, 450, 560));
+    }
+
+    @Test
     public void nineKeyGroupCaptionsMapToDigitKeycodes() {
         KeyMap.record(1, "ABC", new Rect(0, 0, 120, 120), 1000, 800);
         KeyMap.record(1, "@#", new Rect(120, 0, 240, 120), 1000, 800);
