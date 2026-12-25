@@ -7,7 +7,6 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.graphics.Color;
-import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.content.res.Configuration;
@@ -84,9 +83,6 @@ public final class RuntimeBootstrap {
     private static Method mPlayKeyClick;
     private static Method mActionIndex;
     private static Method mActionDisplayName;
-    private static Method mShowBubble;
-    private static Method mMoveBubble;
-    private static Method mHideBubble;
     private static Method mMoveSelectStepMulti;
     private static final int MOVE_BATCH_INTERVAL_MS = 45;
     private static final float MOVE_SPEED_REFERENCE_DP_PER_MS = 0.8f;
@@ -295,17 +291,6 @@ public final class RuntimeBootstrap {
         } catch (Throwable ignored) {
             mActionIndex = null;
             mActionDisplayName = null;
-        }
-        try {
-            mShowBubble = keyboardViewClass.getMethod("showFusiyinSingleBubble",
-                    String.class, int.class, int.class);
-            mMoveBubble = keyboardViewClass.getMethod("moveFusiyinSingleBubble",
-                    int.class, int.class);
-            mHideBubble = keyboardViewClass.getMethod("hideFusiyinSingleBubble");
-        } catch (Throwable ignored) {
-            mShowBubble = null;
-            mMoveBubble = null;
-            mHideBubble = null;
         }
         try {
             Class<?> overlayCls = Class.forName("swipe.MoveSelectOverlay", true, swipeLoader);
@@ -627,7 +612,8 @@ public final class RuntimeBootstrap {
                     stepMoveOverlay(state, x, y, view.getResources().getDisplayMetrics().density,
                             event.getEventTime());
                 } else if (state.direction == TouchState.DIRECTION_DOWN) {
-                    updateSwipeDown(state, view, x, y);
+                    state.distanceY = y - state.startY;
+                    updateSwipeDown(state);
                 }
                 param.setResult(Boolean.TRUE);
                 return;
@@ -674,7 +660,7 @@ public final class RuntimeBootstrap {
                 state.swipeCancelled = false;
                 Bridge.setCurrentKeycode(state.code);
                 invokeHandleSwipe(2, touchX, touchY);
-                showSwipeBubble(state, view, x, y);
+                showSwipeBubble(state, view);
                 if (state.held) {
                     // The host never saw DOWN (selection protection), so replay the
                     // key click feedback ourselves; otherwise swiping while text is
@@ -889,8 +875,8 @@ public final class RuntimeBootstrap {
         state.overlay = null;
     }
 
-    private static void updateSwipeDown(TouchState state, View view, float x, float y) {
-        float dy = y - state.startY;
+    private static void updateSwipeDown(TouchState state) {
+        float dy = state.distanceY;
         float threshold = state.swipeThreshold;
         if (!state.swipeCancelled && dy < threshold * 0.8f) {
             state.swipeCancelled = true;
@@ -899,7 +885,6 @@ public final class RuntimeBootstrap {
             state.swipeCancelled = false;
             setSwipeBubbleVisible(state, true);
         }
-        if (!state.swipeCancelled) moveSwipeBubble(state, view, x, y);
     }
 
     private static String swipeDownLabel(int code) {
@@ -923,34 +908,12 @@ public final class RuntimeBootstrap {
         }
     }
 
-    private static void showSwipeBubble(TouchState state, View view, float x, float y) {
+    private static void showSwipeBubble(TouchState state, View view) {
         try {
             String label = swipeDownLabel(state.code);
             if (label.isEmpty()) return;
-            state.bubbleLabel = label;
-            state.bubbleLastX = x;
-            state.bubbleLastY = y;
-            if (mShowBubble != null && hostBubbleFits(view, label)) {
-                try {
-                    mShowBubble.invoke(null, label, Math.round(x), Math.round(y));
-                    state.bubbleHost = true;
-                    // The host may hide its own single bubble while processing the
-                    // CANCEL we synthesize on the triggering MOVE; replay once after
-                    // the event dispatch finishes.
-                    final int serial = state.gestureSerial;
-                    view.post(() -> {
-                        if (state.gestureSerial == serial && state.bubbleHost
-                                && state.consumed && !state.swipeCancelled
-                                && state.direction == TouchState.DIRECTION_DOWN) {
-                            showHostBubble(state.bubbleLabel, state.bubbleLastX, state.bubbleLastY);
-                        }
-                    });
-                    return;
-                } catch (Throwable error) {
-                    Bridge.logError("showHostBubble", unwrap(error));
-                }
-            }
-            state.bubbleHost = false;
+            Rect keyRect = KeyMap.ownerRectAt(state.kbdType,
+                    Math.round(state.startX), Math.round(state.startY));
             ViewGroup parent = null;
             Object inputView = Class.forName("com.bytedance.android.doubaoime.ImeService", true, targetLoader)
                     .getField("P").get(null);
@@ -961,104 +924,28 @@ public final class RuntimeBootstrap {
             }
             if (parent == null) return;
             SwipeActionBubble bubble = new SwipeActionBubble(view.getContext());
-            bubble.setLabel(label);
-            parent.addView(bubble, new ViewGroup.LayoutParams(bubble.bubbleWidth(), bubble.bubbleHeight()));
+            bubble.configure(label, keyRect, view.getWidth(), view.getHeight());
+            parent.addView(bubble, new ViewGroup.LayoutParams(
+                    bubble.contentWidth(), bubble.contentHeight()));
             int[] viewLoc = new int[2];
             int[] parentLoc = new int[2];
             view.getLocationInWindow(viewLoc);
             parent.getLocationInWindow(parentLoc);
+            bubble.setX(viewLoc[0] - parentLoc[0] + bubble.originX());
+            bubble.setY(viewLoc[1] - parentLoc[1] + bubble.originY());
             state.bubble = bubble;
-            state.bubbleOffsetX = viewLoc[0] - parentLoc[0];
-            state.bubbleOffsetY = viewLoc[1] - parentLoc[1];
-            moveSwipeBubble(state, view, x, y);
         } catch (Throwable error) {
             Bridge.logError("showSwipeBubble", unwrap(error));
             state.bubble = null;
         }
     }
 
-    private static boolean hostBubbleFits(View view, String label) {
-        try {
-            // Host bubble is a fixed 80dp x 47dp popup drawn with 21dp text.
-            float density = view.getResources().getDisplayMetrics().density;
-            Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            paint.setTextSize(21f * density);
-            return paint.measureText(label) <= 72f * density;
-        } catch (Throwable error) {
-            return false;
-        }
-    }
-
-    private static void showHostBubble(String label, float x, float y) {
-        if (mShowBubble == null) return;
-        try {
-            mShowBubble.invoke(null, label, Math.round(x), Math.round(y));
-        } catch (Throwable error) {
-            Bridge.logError("showHostBubble", unwrap(error));
-        }
-    }
-
-    private static void moveSwipeBubble(TouchState state, View view, float x, float y) {
-        state.bubbleLastX = x;
-        state.bubbleLastY = y;
-        if (state.bubbleHost) {
-            if (mMoveBubble == null) return;
-            try {
-                mMoveBubble.invoke(null, Math.round(x), Math.round(y));
-            } catch (Throwable error) {
-                Bridge.logError("moveHostBubble", unwrap(error));
-            }
-            return;
-        }
-        SwipeActionBubble bubble = state.bubble;
-        if (bubble == null || !(bubble.getParent() instanceof ViewGroup)) return;
-        try {
-            ViewGroup parent = (ViewGroup) bubble.getParent();
-            float density = view.getResources().getDisplayMetrics().density;
-            float width = bubble.bubbleWidth();
-            float height = bubble.bubbleHeight();
-            float centerX = state.bubbleOffsetX + x;
-            float top = state.bubbleOffsetY + y - height - 18f * density;
-            if (top < 0f) top = state.bubbleOffsetY + y + 18f * density;
-            if (parent.getHeight() > 0 && top > parent.getHeight() - height) {
-                top = Math.max(0f, parent.getHeight() - height);
-            }
-            float maxLeft = Math.max(0f, parent.getWidth() - width);
-            bubble.setX(Math.max(0f, Math.min(maxLeft, centerX - width / 2f)));
-            bubble.setY(Math.max(0f, top));
-        } catch (Throwable error) {
-            Bridge.logError("moveSwipeBubble", unwrap(error));
-        }
-    }
-
     private static void setSwipeBubbleVisible(TouchState state, boolean visible) {
-        if (state.bubbleHost) {
-            if (visible) {
-                showHostBubble(state.bubbleLabel, state.bubbleLastX, state.bubbleLastY);
-            } else if (mHideBubble != null) {
-                try {
-                    mHideBubble.invoke(null);
-                } catch (Throwable error) {
-                    Bridge.logError("hideHostBubble", unwrap(error));
-                }
-            }
-            return;
-        }
         if (state.bubble == null) return;
         state.bubble.setVisibility(visible ? View.VISIBLE : View.INVISIBLE);
     }
 
     private static void removeSwipeBubble(TouchState state) {
-        if (state.bubbleHost) {
-            state.bubbleHost = false;
-            if (mHideBubble != null) {
-                try {
-                    mHideBubble.invoke(null);
-                } catch (Throwable error) {
-                    Bridge.logError("hideHostBubble", unwrap(error));
-                }
-            }
-        }
         SwipeActionBubble bubble = state.bubble;
         state.bubble = null;
         if (bubble == null) return;
@@ -1168,19 +1055,13 @@ public final class RuntimeBootstrap {
         static final int DIRECTION_MOVE_SELECT = 5;
         float startX;
         float startY;
+        float distanceY;
         float moveLastX;
         float moveLastY;
         long moveLastTime;
         long startTime;
         Object overlay;
         SwipeActionBubble bubble;
-        boolean bubbleHost;
-        String bubbleLabel = "";
-        float bubbleOffsetX;
-        float bubbleOffsetY;
-        float bubbleLastX;
-        float bubbleLastY;
-        int gestureSerial;
         float swipeThreshold;
         boolean swipeCancelled;
         int code;
@@ -1194,19 +1075,13 @@ public final class RuntimeBootstrap {
 
         void reset() {
             removeSwipeBubble(this);
-            gestureSerial++;
-            bubbleHost = false;
-            bubbleLabel = "";
-            bubbleLastX = 0f;
-            bubbleLastY = 0f;
             startX = 0f;
             startY = 0f;
+            distanceY = 0f;
             moveLastX = 0f;
             moveLastY = 0f;
             moveLastTime = 0L;
             startTime = 0L;
-            bubbleOffsetX = 0f;
-            bubbleOffsetY = 0f;
             swipeThreshold = 0f;
             swipeCancelled = false;
             code = 0;
