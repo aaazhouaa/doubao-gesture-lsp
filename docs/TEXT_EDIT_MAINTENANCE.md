@@ -504,13 +504,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\sign-release.ps1
 2. 确认测试、Release、v2/v3 签名、zipalign 全部通过。
 3. 提交 Git，创建版本标签并推送 `main` 和标签。
 4. 在 GitHub Release 上传 `dist\DoubaoGestureLSP-<版本>.apk`。
-5. 在 `../backups/<版本>/`（即 `C:\Users\Administrator\Desktop\豆包下滑LSP源码\backups\<版本>\`）保存：
-   - 完整离线源码压缩包
+5. 运行 `powershell -NoProfile -ExecutionPolicy Bypass -File tools\local-backup.ps1`，自动在 `../backups/<版本>/`（即 `C:\Users\Administrator\Desktop\豆包下滑LSP源码\backups\<版本>\`）生成：
+   - 精简源码快照 `DoubaoGestureLSP-<版本>-source.zip`（不含 `keystore/` 与 `app/libs/host/`）
    - 签名 APK
    - `SHA256SUMS-<版本>.txt`
    - `备份说明.txt`
 
-完整源码压缩包包含 `keystore/`，里面有私钥，不能上传到公开 GitHub。
+私钥 `keystore/` 与编译桩 `app/libs/host/` 在所有版本中完全相同，统一存放一份在 `backups\_shared\`（含私钥，不能上传到公开 GitHub，切勿删除）。还原任一历史快照后，从 `_shared\` 把 `keystore` 和 `host` 复制回对应目录即可离线构建。若签名证书变更，执行 `tools\local-backup.ps1 -SyncShared` 更新共享目录。
 
 ## 13. 修改红线
 
