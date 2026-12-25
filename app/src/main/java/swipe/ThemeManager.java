@@ -254,7 +254,7 @@ public class ThemeManager {
         try {
             textSize = Integer.parseInt(SwipeManager.getConfigValue("swipe_label_size"));
         } catch (Exception e) {
-            textSize = 20;
+            textSize = 25;
         }
         keycode = getKeycodeForKeyText(str);
         if (keycode != 0) {
@@ -273,10 +273,10 @@ public class ThemeManager {
         int color;
         String colorKey;
         if (isDarkMode()) {
-            color = -218103809;
+            color = 0x63FFFFFF;
             colorKey = "swipe_label_color_dark";
         } else {
-            color = -16777216;
+            color = 0xC33D3D3D;
             colorKey = "swipe_label_color_light";
         }
         configValue = SwipeManager.getConfigValue(colorKey);

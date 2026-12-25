@@ -3553,8 +3553,8 @@ public class SwipeSettingsUI {
     private static void createSwipeLabelSettings(LinearLayout linearLayout, Context context) {
         LinearLayout linearLayoutCreateCollapsibleSection = createCollapsibleSection(linearLayout, context, "下滑标签");
         createSwitchRow(linearLayoutCreateCollapsibleSection, context, "显示下滑功能标签", "show_swipe_label");
-        createColorPairRow(linearLayoutCreateCollapsibleSection, context, "标签颜色", "swipe_label_color_light#FF000000", "swipe_label_color_dark#F2FFFFFF");
-        createInputRow(linearLayoutCreateCollapsibleSection, context, "标签字号大小", "swipe_label_size", "20");
+        createColorPairRow(linearLayoutCreateCollapsibleSection, context, "标签颜色", "swipe_label_color_light#C33D3D3D", "swipe_label_color_dark#63FFFFFF");
+        createInputRow(linearLayoutCreateCollapsibleSection, context, "标签字号大小", "swipe_label_size", "25");
         createColorPairRow(linearLayoutCreateCollapsibleSection, context, "上滑符号颜色", "swipe_symbol_color_light#FF000000", "swipe_symbol_color_dark#F2FFFFFF");
         createInputRow(linearLayoutCreateCollapsibleSection, context, "上滑符号字号", "swipe_symbol_size", "0");
     }
@@ -4474,8 +4474,8 @@ public class SwipeSettingsUI {
         LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(-1, -2);
         layoutParams.bottomMargin = i3;
         linearLayout.addView(linearLayout2, layoutParams);
-        addDialogColorBlock(linearLayout2, context, "swipe_label_color_light_" + i, "#FF000000");
-        addDialogColorBlock(linearLayout2, context, "swipe_label_color_dark_" + i, "#F2FFFFFF");
+        addDialogColorBlock(linearLayout2, context, "swipe_label_color_light_" + i, "#C33D3D3D");
+        addDialogColorBlock(linearLayout2, context, "swipe_label_color_dark_" + i, "#63FFFFFF");
         EditText editText6 = new EditText(context);
         editText6.setTextSize(12.0f);
         editText6.setSingleLine(true);

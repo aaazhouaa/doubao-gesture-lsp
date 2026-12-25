@@ -20,6 +20,9 @@ fileTree("src/main/java/swipe") {
 android {
     namespace 'work.doubao.gesture'
     compileSdk 37
+    // 本机 SDK 中只有 NDK 29.0.14206865 带 linux-aarch64 的 prebuilt 工具链，
+    // 其它版本目录为空；AGP 默认的 27.0.12077973 在 aarch64 上无法执行 llvm-strip。
+    ndkVersion '29.0.14206865'
 
     defaultConfig {
         applicationId 'work.doubao.gesture'
@@ -75,8 +78,11 @@ def swipeJavaOutput = layout.buildDirectory.dir("generated/swipe-classes")
 def swipeJarDir = layout.buildDirectory.dir("generated/swipe")
 def swipeDexDir = layout.buildDirectory.dir("generated/swipe-res")
 def swipeBuildTools = new File(android.sdkDirectory, "build-tools/37.0.0")
-def swipeAndroidJar = new File(android.sdkDirectory, "platforms/android-37/android.jar")
-def swipeD8 = new File(swipeBuildTools, "d8.bat")
+// 本机 SDK 的 platform 目录为 android-37.0（AndroidVersion.ApiLevel=37.0），
+// 没有 android-37 目录，按本机实际目录调整。
+def swipeAndroidJar = new File(android.sdkDirectory, "platforms/android-37.0/android.jar")
+// 本机为 Linux，d8 无 .bat 后缀；Windows 仍使用 d8.bat。
+def swipeD8 = new File(swipeBuildTools, System.getProperty("os.name").toLowerCase(java.util.Locale.ROOT).contains("win") ? "d8.bat" : "d8")
 
 def compileSwipeJava = tasks.register("compileSwipeJava", JavaCompile) {
     source = fileTree("src/main/java") {

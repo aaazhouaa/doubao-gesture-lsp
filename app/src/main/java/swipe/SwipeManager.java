@@ -491,9 +491,25 @@ public class SwipeManager {
             editorEdit.putString("52", "copyall");
             editorEdit.putString("53", "cutall");
             editorEdit.putString("54", "paste");
-            editorEdit.putString("67", "copyall");
-            editorEdit.putString("88", "cutall");
-            editorEdit.putString("86", "paste");
+            editorEdit.putString("69", "paste");
+            editorEdit.putString("73", "parastart");
+            editorEdit.putString("79", "paraend");
+            editorEdit.putString("82", "selectall");
+            editorEdit.putString("84", "cut");
+            editorEdit.putString("87", "copy");
+            editorEdit.putString("show_swipe_label", "true");
+            editorEdit.putString("swipe_label_size", "25");
+            editorEdit.putString("swipe_label_color_light", "#C33D3D3D");
+            editorEdit.putString("swipe_label_color_dark", "#63FFFFFF");
+            editorEdit.putString("swipe_open_app_mode_67", "auto");
+            editorEdit.putString("swipe_open_app_mode_69", "auto");
+            editorEdit.putString("swipe_open_app_mode_73", "auto");
+            editorEdit.putString("swipe_open_app_mode_79", "auto");
+            editorEdit.putString("swipe_open_app_mode_82", "auto");
+            editorEdit.putString("swipe_open_app_mode_84", "auto");
+            editorEdit.putString("swipe_open_app_mode_86", "auto");
+            editorEdit.putString("swipe_open_app_mode_87", "auto");
+            editorEdit.putString("swipe_open_app_mode_88", "auto");
             editorEdit.putString("initialized", "true");
             editorEdit.commit();
         }
