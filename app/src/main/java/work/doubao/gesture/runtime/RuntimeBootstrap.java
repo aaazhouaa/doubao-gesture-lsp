@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.content.res.Configuration;
@@ -83,6 +84,9 @@ public final class RuntimeBootstrap {
     private static Method mPlayKeyClick;
     private static Method mActionIndex;
     private static Method mActionDisplayName;
+    private static Method mShowBubble;
+    private static Method mMoveBubble;
+    private static Method mHideBubble;
     private static Field mThemeKeyRectsField;
     private static Map<String, Rect> mThemeKeyRects;
     private static Field mPaintField;
@@ -287,6 +291,17 @@ public final class RuntimeBootstrap {
         } catch (Throwable ignored) {
             mActionIndex = null;
             mActionDisplayName = null;
+        }
+        try {
+            mShowBubble = keyboardViewClass.getMethod("showFusiyinSingleBubble",
+                    String.class, int.class, int.class);
+            mMoveBubble = keyboardViewClass.getMethod("moveFusiyinSingleBubble",
+                    int.class, int.class);
+            mHideBubble = keyboardViewClass.getMethod("hideFusiyinSingleBubble");
+        } catch (Throwable ignored) {
+            mShowBubble = null;
+            mMoveBubble = null;
+            mHideBubble = null;
         }
         try {
             Class<?> jniClass = Class.forName("com.bytedance.android.doubaoime.KeyboardJni", true, targetLoader);
@@ -876,6 +891,30 @@ public final class RuntimeBootstrap {
         try {
             String label = swipeDownLabel(state.code);
             if (label.isEmpty()) return;
+            state.bubbleLabel = label;
+            state.bubbleLastX = x;
+            state.bubbleLastY = y;
+            if (mShowBubble != null && hostBubbleFits(view, label)) {
+                try {
+                    mShowBubble.invoke(null, label, Math.round(x), Math.round(y));
+                    state.bubbleHost = true;
+                    // The host may hide its own single bubble while processing the
+                    // CANCEL we synthesize on the triggering MOVE; replay once after
+                    // the event dispatch finishes.
+                    final int serial = state.gestureSerial;
+                    view.post(() -> {
+                        if (state.gestureSerial == serial && state.bubbleHost
+                                && state.consumed && !state.swipeCancelled
+                                && state.direction == TouchState.DIRECTION_DOWN) {
+                            showHostBubble(state.bubbleLabel, state.bubbleLastX, state.bubbleLastY);
+                        }
+                    });
+                    return;
+                } catch (Throwable error) {
+                    Bridge.logError("showHostBubble", unwrap(error));
+                }
+            }
+            state.bubbleHost = false;
             ViewGroup parent = null;
             Object inputView = Class.forName("com.bytedance.android.doubaoime.ImeService", true, targetLoader)
                     .getField("P").get(null);
@@ -902,7 +941,39 @@ public final class RuntimeBootstrap {
         }
     }
 
+    private static boolean hostBubbleFits(View view, String label) {
+        try {
+            // Host bubble is a fixed 80dp x 47dp popup drawn with 21dp text.
+            float density = view.getResources().getDisplayMetrics().density;
+            Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            paint.setTextSize(21f * density);
+            return paint.measureText(label) <= 72f * density;
+        } catch (Throwable error) {
+            return false;
+        }
+    }
+
+    private static void showHostBubble(String label, float x, float y) {
+        if (mShowBubble == null) return;
+        try {
+            mShowBubble.invoke(null, label, Math.round(x), Math.round(y));
+        } catch (Throwable error) {
+            Bridge.logError("showHostBubble", unwrap(error));
+        }
+    }
+
     private static void moveSwipeBubble(TouchState state, View view, float x, float y) {
+        state.bubbleLastX = x;
+        state.bubbleLastY = y;
+        if (state.bubbleHost) {
+            if (mMoveBubble == null) return;
+            try {
+                mMoveBubble.invoke(null, Math.round(x), Math.round(y));
+            } catch (Throwable error) {
+                Bridge.logError("moveHostBubble", unwrap(error));
+            }
+            return;
+        }
         SwipeActionBubble bubble = state.bubble;
         if (bubble == null || !(bubble.getParent() instanceof ViewGroup)) return;
         try {
@@ -925,11 +996,33 @@ public final class RuntimeBootstrap {
     }
 
     private static void setSwipeBubbleVisible(TouchState state, boolean visible) {
+        if (state.bubbleHost) {
+            if (visible) {
+                showHostBubble(state.bubbleLabel, state.bubbleLastX, state.bubbleLastY);
+            } else if (mHideBubble != null) {
+                try {
+                    mHideBubble.invoke(null);
+                } catch (Throwable error) {
+                    Bridge.logError("hideHostBubble", unwrap(error));
+                }
+            }
+            return;
+        }
         if (state.bubble == null) return;
         state.bubble.setVisibility(visible ? View.VISIBLE : View.INVISIBLE);
     }
 
     private static void removeSwipeBubble(TouchState state) {
+        if (state.bubbleHost) {
+            state.bubbleHost = false;
+            if (mHideBubble != null) {
+                try {
+                    mHideBubble.invoke(null);
+                } catch (Throwable error) {
+                    Bridge.logError("hideHostBubble", unwrap(error));
+                }
+            }
+        }
         SwipeActionBubble bubble = state.bubble;
         state.bubble = null;
         if (bubble == null) return;
@@ -1043,8 +1136,13 @@ public final class RuntimeBootstrap {
         float moveLastY;
         Object overlay;
         SwipeActionBubble bubble;
+        boolean bubbleHost;
+        String bubbleLabel = "";
         float bubbleOffsetX;
         float bubbleOffsetY;
+        float bubbleLastX;
+        float bubbleLastY;
+        int gestureSerial;
         float swipeThreshold;
         boolean swipeCancelled;
         int code;
@@ -1058,6 +1156,11 @@ public final class RuntimeBootstrap {
 
         void reset() {
             removeSwipeBubble(this);
+            gestureSerial++;
+            bubbleHost = false;
+            bubbleLabel = "";
+            bubbleLastX = 0f;
+            bubbleLastY = 0f;
             startX = 0f;
             startY = 0f;
             moveLastX = 0f;
