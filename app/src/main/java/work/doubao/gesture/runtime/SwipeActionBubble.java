@@ -1,7 +1,6 @@
 package work.doubao.gesture.runtime;
 
 import android.content.Context;
-import android.content.res.Resources;
 import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.Paint;
@@ -16,7 +15,12 @@ import android.view.View;
  * host's stretched-key touch-tip silhouette (ShapeUtils) with host theme colors.
  */
 public final class SwipeActionBubble extends View {
-    private static final String HOST_PACKAGE = "com.bytedance.android.doubaoime";
+    private static final int BUBBLE_BG_LIGHT = 0xFFFFFFFF;
+    private static final int BUBBLE_BG_DARK = 0xFF606060;
+    private static final int BUBBLE_TEXT_LIGHT = 0xFF000000;
+    private static final int BUBBLE_TEXT_DARK = 0xF2FFFFFF;
+    private static final int BUBBLE_SHADOW_LIGHT = 0x1A000000;
+    private static final int BUBBLE_SHADOW_DARK = 0x26000000;
 
     private final Paint mBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mShadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -39,14 +43,14 @@ public final class SwipeActionBubble extends View {
         setWillNotDraw(false);
     }
 
-    public void configure(String label, Rect keyRect, int viewWidth, int viewHeight) {
+    public void configure(String label, Rect keyRect, int viewWidth, int viewHeight, boolean dark) {
         mLabel = label == null ? "" : label;
         mDensity = getContext().getResources().getDisplayMetrics().density;
         float textSize = 15f * mDensity;
         mTextPaint.setTypeface(Typeface.DEFAULT_BOLD);
         mTextPaint.setTextAlign(Paint.Align.CENTER);
         mTextPaint.setTextSize(textSize);
-        mTextPaint.setColor(hostColor("ime_key_text_clickable_color", 0xFF000000));
+        mTextPaint.setColor(dark ? BUBBLE_TEXT_DARK : BUBBLE_TEXT_LIGHT);
 
         Paint.FontMetrics fm = mTextPaint.getFontMetrics();
         float textHeight = fm.descent - fm.ascent;
@@ -87,9 +91,11 @@ public final class SwipeActionBubble extends View {
         mBubbleRect.set(left, top, right, bottom);
         mKeyRect.set(key);
 
-        mBgPaint.setColor(hostColor("ime_key_normal_press_bg_color", 0xFFBDC2C8));
-        mShadowPaint.setColor(hostColor("ime_key_shadow_color", 0x4D000000));
-        mShadowPaint.setMaskFilter(new BlurMaskFilter(4f * mDensity, BlurMaskFilter.Blur.NORMAL));
+        // Skin colors of host's cls_touch_tip_button:
+        // touch_tip_button_bk / fusiyin_bubble_container_shadow / keybutton_text.
+        mBgPaint.setColor(dark ? BUBBLE_BG_DARK : BUBBLE_BG_LIGHT);
+        mShadowPaint.setColor(dark ? BUBBLE_SHADOW_DARK : BUBBLE_SHADOW_LIGHT);
+        mShadowPaint.setMaskFilter(new BlurMaskFilter(3f * mDensity, BlurMaskFilter.Blur.NORMAL));
         mRadius = 12f * mDensity;
 
         float margin = 8f * mDensity;
@@ -140,16 +146,6 @@ public final class SwipeActionBubble extends View {
         } catch (Throwable ignored) {
         }
         return null;
-    }
-
-    private int hostColor(String name, int fallback) {
-        try {
-            Resources resources = getContext().getResources();
-            int id = resources.getIdentifier(name, "color", HOST_PACKAGE);
-            if (id != 0) return resources.getColor(id);
-        } catch (Throwable ignored) {
-        }
-        return fallback;
     }
 
     @Override

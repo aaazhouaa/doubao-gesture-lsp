@@ -83,6 +83,7 @@ public final class RuntimeBootstrap {
     private static Method mPlayKeyClick;
     private static Method mActionIndex;
     private static Method mActionDisplayName;
+    private static Method mIsDarkMode;
     private static Method mMoveSelectStepMulti;
     private static final int MOVE_BATCH_INTERVAL_MS = 45;
     private static final float MOVE_SPEED_REFERENCE_DP_PER_MS = 0.8f;
@@ -291,6 +292,11 @@ public final class RuntimeBootstrap {
         } catch (Throwable ignored) {
             mActionIndex = null;
             mActionDisplayName = null;
+        }
+        try {
+            mIsDarkMode = themeManagerClass.getMethod("isDarkMode");
+        } catch (Throwable ignored) {
+            mIsDarkMode = null;
         }
         try {
             Class<?> overlayCls = Class.forName("swipe.MoveSelectOverlay", true, swipeLoader);
@@ -924,7 +930,7 @@ public final class RuntimeBootstrap {
             }
             if (parent == null) return;
             SwipeActionBubble bubble = new SwipeActionBubble(view.getContext());
-            bubble.configure(label, keyRect, view.getWidth(), view.getHeight());
+            bubble.configure(label, keyRect, view.getWidth(), view.getHeight(), isDarkTheme(view));
             parent.addView(bubble, new ViewGroup.LayoutParams(
                     bubble.contentWidth(), bubble.contentHeight()));
             int[] viewLoc = new int[2];
@@ -938,6 +944,19 @@ public final class RuntimeBootstrap {
             Bridge.logError("showSwipeBubble", unwrap(error));
             state.bubble = null;
         }
+    }
+
+    private static boolean isDarkTheme(View view) {
+        try {
+            if (mIsDarkMode != null) {
+                Object value = mIsDarkMode.invoke(null);
+                if (value instanceof Boolean) return (Boolean) value;
+            }
+        } catch (Throwable ignored) {
+        }
+        return (view.getResources().getConfiguration().uiMode
+                & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
     }
 
     private static void setSwipeBubbleVisible(TouchState state, boolean visible) {
