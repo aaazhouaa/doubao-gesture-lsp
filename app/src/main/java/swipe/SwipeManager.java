@@ -520,6 +520,12 @@ public class SwipeManager {
                 defaultsSeeded = true;
             }
         }
+        for (String key : new String[]{"83", "75"}) {
+            if (!swipePreferences.contains(key)) {
+                defaultsEdit.putString(key, "moveselect");
+                defaultsSeeded = true;
+            }
+        }
         if (defaultsSeeded) {
             defaultsEdit.commit();
         }
