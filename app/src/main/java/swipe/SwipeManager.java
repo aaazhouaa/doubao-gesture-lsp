@@ -512,6 +512,17 @@ public class SwipeManager {
             editorEdit.putString("initialized", "true");
             editorEdit.commit();
         }
+        SharedPreferences.Editor defaultsEdit = swipePreferences.edit();
+        boolean defaultsSeeded = false;
+        for (String key : new String[]{"clipboard_auto_close", "clipboard_move_to_top", "common_phrase_auto_close"}) {
+            if (!swipePreferences.contains(key)) {
+                defaultsEdit.putString(key, "true");
+                defaultsSeeded = true;
+            }
+        }
+        if (defaultsSeeded) {
+            defaultsEdit.commit();
+        }
         if (swipePreferences.contains("english_single_char_mode")) {
             swipePreferences.edit().remove("english_single_char_mode").apply();
         }
