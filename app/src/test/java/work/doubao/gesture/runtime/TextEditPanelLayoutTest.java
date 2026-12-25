@@ -68,6 +68,11 @@ public class TextEditPanelLayoutTest {
         Method fromCfg = TextEditPanel.class.getDeclaredMethod(
                 "orientationFromConfig", android.content.res.Configuration.class);
         fromCfg.setAccessible(true);
+        Method fromWm = TextEditPanel.class.getDeclaredMethod(
+                "orientationFromWindowManager", View.class, Context.class);
+        fromWm.setAccessible(true);
+        assertEquals(android.content.res.Configuration.ORIENTATION_PORTRAIT,
+                fromWm.invoke(null, activity.getWindow().getDecorView(), activity));
 
         // 模拟 InputViewRoot.onConfigurationChanged 只改 orientation 字段、不改 screenWidthDp/HeightDp 的场景
         android.content.res.Configuration portraitCfg = new android.content.res.Configuration();

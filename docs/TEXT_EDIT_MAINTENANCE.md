@@ -263,7 +263,7 @@ CandidateIdleView.dispatchTouchEvent(MotionEvent)
 
 方向判断由 `resolveOrientation(...)` + `contextForOrientation(...)` 统一处理：
 
-1. 优先取 `KeyboardJni.getService()`（`ImeService`）的实时 `Resources.Configuration`，其次才是调用方传入的 `Context`、窗口 DecorView 与应用 Context；不要直接用工具栏 `CandidateIdleView.getContext()` 判断（工具栏 Context 在旋转/分屏切换后可能残留旧方向）。
+1. 首选 `orientationFromWindowManager(...)`（向 `WindowManager.getDefaultDisplay().getRealMetrics()` 查询显示器实时物理宽高，`widthPixels` vs `heightPixels`）。不要用工具栏 `CandidateIdleView.getContext()` 或 `ImeService.getResources()` 判断方向：前者由 `IAppGlobals.d(...)` 经 `createConfigurationContext` 创建，是固定配置快照（`InputViewRoot.onConfigurationChanged` 只手改 `orientation` 字段，`screenWidthDp/HeightDp` 仍是旧值），后者在某些路径会被宿主延迟调用 `Service.onConfigurationChanged` 而短暂停留旧方向。
 2. `orientationFromConfig(...)` 先看 `screenWidthDp` 与 `screenHeightDp` 的大小关系，再看 `orientation` 字段。原因：`InputViewRoot.onConfigurationChanged` 会直接改 `Configuration.orientation` 字段而不改 `screenWidthDp/screenHeightDp`，只读 `orientation` 字段可能读到不一致的状态。
 3. 不要用面板所在容器（`keyboard_main_container_area`）的 `width > height` 判断：竖屏键盘的子面板区域本身也是宽大于高的扁平矩形。
 4. 面板打开期间通过 `ImeService.onConfigurationChanged` 与 `InputViewRoot.onConfigurationChanged` 钩子通知 `TextEditPanel.onConfigurationChanged`：方向变化时延迟 80ms 按新方向重建面板（保留选择模式状态），方向未变则不重建。

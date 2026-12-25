@@ -15,12 +15,14 @@ import android.inputmethodservice.InputMethodService;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.view.ViewParent;
 import android.view.inputmethod.ExtractedText;
 import android.view.inputmethod.ExtractedTextRequest;
@@ -629,25 +631,19 @@ public class TextEditPanel {
         MAIN.post(new Runnable() {
             @Override
             public void run() {
-                handleConfigChanged(newConfig);
+                handleConfigChanged(null);
             }
         });
     }
 
     private static void handleConfigChanged(Configuration newConfig) {
         if (!isOpen()) return;
-        int nextOrientation = orientationFromConfig(newConfig);
-        if (nextOrientation == Configuration.ORIENTATION_UNDEFINED) {
-            View host = lastPanelHost.get();
-            nextOrientation = resolveOrientation(
-                    host != null ? host.getContext() : null, null);
-        }
+        int nextOrientation = resolveOrientation(null, null);
         if (nextOrientation != Configuration.ORIENTATION_PORTRAIT
                 && nextOrientation != Configuration.ORIENTATION_LANDSCAPE) {
             return;
         }
-        if (lastBuiltOrientation != Configuration.ORIENTATION_UNDEFINED
-                && lastBuiltOrientation == nextOrientation) return;
+        if (lastBuiltOrientation == nextOrientation) return;
         final View expectedOverlay = lastOverlay.get();
         final boolean prevSelectMode = selectMode;
         final int prevAnchor = selectionAnchor;
@@ -655,9 +651,12 @@ public class TextEditPanel {
             @Override
             public void run() {
                 if (!isOpen() || lastOverlay.get() != expectedOverlay) return;
+                // 延迟后再次读取实时屏幕方向，防止宿主延迟应用 Configuration 时拿到中间态
+                int confirmed = resolveOrientation(null, null);
+                if (confirmed == lastBuiltOrientation) return;
                 doOpen(null, prevSelectMode, prevAnchor);
             }
-        }, 80L);
+        }, 100L);
     }
 
     private static void doOpen(Context context) {
@@ -1091,38 +1090,49 @@ public class TextEditPanel {
     }
 
     private static int resolveOrientation(Context preferredContext, View root) {
-        // 工具栏/子面板的 Context 可能是旧配置副本（InputViewRoot.onConfigurationChanged 只改 orientation 字段，
-        // 不改 screenWidthDp/screenHeightDp，甚至尚未回调），因此优先使用输入法 Service 的实时配置。
-        ImeService service = KeyboardJni.getService();
-        if (service != null) {
-            int fromService = orientationFromConfig(service.getResources().getConfiguration());
-            if (fromService != Configuration.ORIENTATION_UNDEFINED) return fromService;
-        }
-        if (preferredContext != null) {
-            int fromPreferred = orientationFromConfig(preferredContext.getResources().getConfiguration());
-            if (fromPreferred != Configuration.ORIENTATION_UNDEFINED) return fromPreferred;
-        }
-        // 窗口 DecorView 跟随系统窗口配置，不受子 View 缓存影响
-        try {
-            if (service != null && service.getWindow() != null && service.getWindow().getWindow() != null) {
-                View decor = service.getWindow().getWindow().getDecorView();
-                if (decor != null) {
-                    int fromDecor = orientationFromConfig(decor.getResources().getConfiguration());
-                    if (fromDecor != Configuration.ORIENTATION_UNDEFINED) return fromDecor;
-                }
-            }
-        } catch (Throwable ignored) {
-        }
+        // 不用 CandidateIdleView / InputViewRoot 的 Context 判断方向：它们是 createConfigurationContext
+        // 生成的快照副本，宿主只在 onConfigurationChanged 里手改 orientation 字段，容易残留旧横屏值。
+        // 也不用屏幕宽高比去量键盘子面板 View（竖屏子面板本身也是宽大于高的矩形）。
+        // 首选直接向 WindowManager 查询显示器实时物理宽高：不受快照缓存和宿主延迟回调影响。
+        int fromDisplay = orientationFromWindowManager(root, preferredContext);
+        if (fromDisplay != Configuration.ORIENTATION_UNDEFINED) return fromDisplay;
+
+        int fromCfg = preferredContext != null
+                ? orientationFromConfig(preferredContext.getResources().getConfiguration())
+                : Configuration.ORIENTATION_UNDEFINED;
+        if (fromCfg != Configuration.ORIENTATION_UNDEFINED) return fromCfg;
+
         Context appCtx = getAppContext();
         if (appCtx != null) {
             int fromApp = orientationFromConfig(appCtx.getResources().getConfiguration());
             if (fromApp != Configuration.ORIENTATION_UNDEFINED) return fromApp;
         }
-        if (root != null) {
-            int fromRoot = orientationFromConfig(root.getResources().getConfiguration());
-            if (fromRoot != Configuration.ORIENTATION_UNDEFINED) return fromRoot;
-        }
         return Configuration.ORIENTATION_PORTRAIT;
+    }
+
+    private static int orientationFromWindowManager(View root, Context context) {
+        Context[] sources = new Context[]{
+                context,
+                root != null ? root.getContext() : null,
+                getAppContext()
+        };
+        for (Context ctx : sources) {
+            if (ctx == null) continue;
+            try {
+                WindowManager wm = (WindowManager) ctx.getSystemService(Context.WINDOW_SERVICE);
+                if (wm == null || wm.getDefaultDisplay() == null) continue;
+                DisplayMetrics metrics = new DisplayMetrics();
+                wm.getDefaultDisplay().getRealMetrics(metrics);
+                if (metrics.widthPixels > 0 && metrics.heightPixels > 0
+                        && metrics.widthPixels != metrics.heightPixels) {
+                    return metrics.widthPixels > metrics.heightPixels
+                            ? Configuration.ORIENTATION_LANDSCAPE
+                            : Configuration.ORIENTATION_PORTRAIT;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return Configuration.ORIENTATION_UNDEFINED;
     }
 
     private static int orientationFromConfig(Configuration cfg) {
