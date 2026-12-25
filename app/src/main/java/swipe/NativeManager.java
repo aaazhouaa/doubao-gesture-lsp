@@ -33,13 +33,11 @@ public final class NativeManager {
         Bridge.setSwipeInProgress(inProgress);
     }
 
+    // Retained as a no-op for binary compatibility with legacy swipe_1_5_10.dex.
+    // English single-letter mode has been removed from the module.
     public static void setEnglishSingleCharMode(boolean enabled) {
-        Bridge.setEnglishSingleCharMode(enabled);
     }
 
-    public static void setClipboardCountLimit(int limit) {
-        Bridge.setClipboardCountLimit(limit);
-    }
 
     public static void setConfigCache(String key, String value) {
         Bridge.putConfig(key, value);
@@ -77,15 +75,6 @@ public final class NativeManager {
     public static void endClipImport() {
     }
 
-    public static int clipEngineLimit() {
-        try {
-            int limit = Integer.parseInt(Bridge.getConfig("clipboard_count_limit").trim());
-            return limit > 0 ? Math.min(limit, 4_000_000) : 2000;
-        } catch (Throwable ignored) {
-            return 2000;
-        }
-    }
-
     public static int clipEngineCount() {
         Object jni = Bridge.keyboardJni();
         if (jni == null) return -1;
@@ -106,10 +95,6 @@ public final class NativeManager {
         } catch (Throwable ignored) {
             return -1;
         }
-    }
-
-    public static int clipEngineEnforceLimit() {
-        return 0;
     }
 
     public static String clipEngineInsert(String text) {

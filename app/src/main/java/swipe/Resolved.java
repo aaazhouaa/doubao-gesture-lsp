@@ -1,7 +1,6 @@
 package swipe;
 
 import android.app.Application;
-import android.content.ClipData;
 import android.content.Context;
 import android.util.AttributeSet;
 import android.view.View;
@@ -33,9 +32,6 @@ public final class Resolved {
     public static final String CLIP_FIX_SKIP_URL_REGEX = "r5.e#h";
     public static final String CLIP_ITEM_SET_DATA = "com.bytedance.android.input.keyboard.ClipboardHistory.ClipboardHistoryItemAdapter$ItemHolder#i";
     public static final String CLIP_ITEM_TEXT_FIELD = "com.bytedance.android.input.keyboard.ClipboardHistory.ClipboardHistoryItemAdapter$ItemHolder#a";
-    public static final String CP_ITEM_CLICK = "com.bytedance.android.input.keyboard.commonphrase.g0#onClick";
-    public static final String CP_ITEM_CLICK_ADAPTER_FIELD = "com.bytedance.android.input.keyboard.commonphrase.g0#a";
-    public static final String CP_ITEM_CLICK_HOLDER_FIELD = "com.bytedance.android.input.keyboard.commonphrase.g0#b";
     public static final String CUSTOM_TOOLBAR_ENTER = "q7.k#run";
     public static final String CUSTOM_TOOLBAR_FINISH = "q7.r#b";
     public static final String EDITOR_COMMIT_TEXT = "com.bytedance.android.input.editor.InputConnectionWrapper#commitText";
@@ -82,7 +78,6 @@ public final class Resolved {
     public static final String MORE_CANDIDATE_VIEW_INIT = "com.bytedance.common_biz.more_candidate.MoreCandidateView#<init>";
     public static final String PINYIN9_SPLIT_VIEW_INIT = "com.bytedance.common_biz.more_candidate.Pinyin9SplitCandidateView#<init>";
     public static final String POPUP_CUSTOM_TOOLBAR_INIT = "com.bytedance.android.input.popup.f#<init>";
-    public static final String REMOTE_CLIP_TO_HISTORY = "com.bytedance.android.input.clipboard.target_device.impl.ImeClipboardTargetReceiveHandleImpl#d";
     public static final int RES_BG_CANDIDATE_ITEM_HIGHLIGHTED = 2131230952;
     public static final int RES_BG_CANDIDATE_ITEM_PRESSED = 2131230954;
     public static final int RES_BG_MORE_CANDIDATE_SEGMENT_SELECTED = 2131231033;
@@ -135,7 +130,6 @@ public final class Resolved {
     public static final String TCB_WORD_SEG_DATA_FIELD = "com.bytedance.android.input.keyboard.toolbar.clipboard.ToolbarClipboardLayoutImpl#c";
     public static final String TOOLBAR_ATTACH_GUARD = "com.bytedance.android.input.keyboard.InputView#I";
     public static final String WORD_SEG_BINDING_FIELD = "com.bytedance.android.input.keyboard.word_segmentation.WordSegmentationLayoutNew#a";
-    public static final String WORD_SEG_DATA_SUBMIT = "x8.b#b";
     public static final String WORD_SEG_ENTER = "w8.l#d";
     public static final String WORD_SEG_TITLE_BAR_FIELD = "com.bytedance.android.doubaoime.databinding.LayoutWordSegmentationBinding#e";
     public static final String WORD_SEG_TITLE_BAR_INIT = "com.bytedance.android.input.keyboard.word_segmentation.WordSegmentationLayoutNew#<init>";
@@ -178,10 +172,8 @@ public final class Resolved {
     public static final Class<?>[] WORD_SEG_TITLE_BAR_INIT_PARAMS = {Context.class, AttributeSet.class};
     public static final Class<?>[] EMOJI_REFRESH_BG_PARAMS = new Class[0];
     public static final String KOTLIN_FUNCTION1 = "nu0.l";
-    public static final Class<?>[] WORD_SEG_DATA_SUBMIT_PARAMS = {String.class, LSHook.cls(KOTLIN_FUNCTION1), Boolean.TYPE};
     public static final Class<?>[] EMOJI_TOOLBAR_ICONS_PARAMS = {Context.class};
     public static final Class<?>[] EMOJI_SEND_ENABLED_PARAMS = {Boolean.TYPE};
-    public static final Class<?>[] CP_ITEM_CLICK_PARAMS = {View.class};
     public static final Class<?>[] CLIP_ITEM_SET_DATA_PARAMS = new Class[0];
     public static final Class<?>[] CCPC_TOOLBAR_INIT_PARAMS = {LSHook.cls("com.bytedance.android.input.keyboard.areacontrol.InputViewRoot"), Integer.TYPE};
     public static final Class<?>[] IME_NAV_BAR_COLOR_PARAMS = {Integer.TYPE};
@@ -211,7 +203,6 @@ public final class Resolved {
     public static final Class<?>[] BASEKEY_APPLY_BG_PARAMS = new Class[0];
     public static final Class<?>[] CAND_LIST_FIRST_ITEM_OFFSET_PARAMS = {LSHook.cls("com.bytedance.common_biz.ui.candidate.CandidateWindowStyle")};
     public static final Class<?>[] CLIP_FIX_SKIP_URL_REGEX_PARAMS = {String.class, Boolean.TYPE};
-    public static final Class<?>[] REMOTE_CLIP_TO_HISTORY_PARAMS = {ClipData.class, LSHook.cls("com.bytedance.android.input.clipboard.common.entity.ClipboardClipType"), LSHook.cls("k5.n")};
     public static final Class<?>[] TCB_BLUR_SHOW_PARAMS = {LSHook.cls("ha.a")};
     public static final Class<?>[] IVR_SUPER_ASSOCIATION_SHOW_PARAMS = {LSHook.cls("com.bytedance.common_biz.tool_bar.view.config.SuperAssociationSource")};
 

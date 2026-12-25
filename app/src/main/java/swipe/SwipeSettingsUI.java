@@ -3236,15 +3236,11 @@ public class SwipeSettingsUI {
         createInputRow(linearLayoutCreateCollapsibleSection, context, "下滑手势阈值", "swipe_down_threshold", "30");
         createInputRow(linearLayoutCreateCollapsibleSection, context, "滑选(移)阈值(上下)", "move_threshold_ud", "25");
         createInputRow(linearLayoutCreateCollapsibleSection, context, "滑选(移)阈值(左右)", "move_threshold_lr", "15");
-        createSwitchRow(linearLayoutCreateCollapsibleSection, context, "英文键盘单字母模式", "english_single_char_mode");
-        createInputRow(linearLayoutCreateCollapsibleSection, context, "自动拆词上限", "word_seg_limit", "5000");
-        createInputRow(linearLayoutCreateCollapsibleSection, context, "剪贴板数量上限", "clipboard_count_limit", "2000");
         createSwitchRow(linearLayoutCreateCollapsibleSection, context, "剪贴板自动关闭", "clipboard_auto_close");
         createSwitchRow(linearLayoutCreateCollapsibleSection, context, "剪贴板点击置顶", "clipboard_move_to_top");
-        createSwitchRow(linearLayoutCreateCollapsibleSection, context, "跨设备剪贴板写入历史", "remote_clipboard_to_history");
         createSwitchRow(linearLayoutCreateCollapsibleSection, context, "常用语自动关闭", "common_phrase_auto_close");
-        createSwitchRow(linearLayoutCreateCollapsibleSection, context, "常用语点击置顶", "common_phrase_move_to_top");
         createSwitchRow(linearLayoutCreateCollapsibleSection, context, "横屏9键数字全宽（重启输入法生效）", "landscape_numeric_fullwidth");
+        createSwitchRow(linearLayoutCreateCollapsibleSection, context, "数字键盘顶部符号栏（默认关闭）", "number_symbol_bar_enabled");
     }
 
     private static void createFontEditorRow(LinearLayout linearLayout, Context context, String str) {

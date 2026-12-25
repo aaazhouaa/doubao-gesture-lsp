@@ -11,6 +11,7 @@ import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.content.res.Configuration;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -139,6 +140,10 @@ public final class RuntimeBootstrap {
             // 2.1.8: custom key sounds were removed from the settings UI and
             // their playback hook is no longer installed.
             try { installClipboardAutoCloseHook(); } catch (Throwable e) { Bridge.logError("install clipboard auto-close hook", e); }
+            try { installClipboardMoveToTopHook(); } catch (Throwable e) { Bridge.logError("install clipboard move-to-top hook", e); }
+            try { installCommonPhraseRowCloseHook(); } catch (Throwable e) { Bridge.logError("install common phrase row close hook", e); }
+            try { installCommonPhraseAutoCloseHook(); } catch (Throwable e) { Bridge.logError("install common phrase close hook", e); }
+            try { installNumberSymbolBarGuard(); } catch (Throwable e) { Bridge.logError("install number symbol bar guard", e); }
             boolean landscapeEnabled = "true".equals(Bridge.getConfig("landscape_numeric_fullwidth"));
             if (landscapeEnabled) {
                 try { installLandscapeNumericJavaHook(); } catch (Throwable e) { Bridge.logError("install landscape numeric hook", e); }
@@ -552,6 +557,7 @@ public final class RuntimeBootstrap {
             int kbd = Bridge.currentKbdType();
             state.kbdType = kbd;
             state.code = KeyMap.isNumberBoard(kbd) ? 0 : KeyMap.lookup(kbd, touchX, touchY);
+            if (state.code == 0) state.code = hostKeyAt(touchX, touchY);
             Bridge.setCurrentKeycode(state.code);
             invokeHandleSwipe(0, touchX, touchY);
             playDownEffects(view, touchX, touchY);
@@ -574,6 +580,10 @@ public final class RuntimeBootstrap {
         }
         if (action == MotionEvent.ACTION_MOVE) {
             if (state.consumed) {
+                if (state.direction == TouchState.DIRECTION_MOVE_CURSOR
+                        || state.direction == TouchState.DIRECTION_MOVE_SELECT) {
+                    stepMoveOverlay(state, x, y, view.getResources().getDisplayMetrics().density);
+                }
                 param.setResult(Boolean.TRUE);
                 return;
             }
@@ -585,7 +595,29 @@ public final class RuntimeBootstrap {
                 if (state.held) param.setResult(Boolean.TRUE);
                 return;
             }
+            float dx = x - state.startX;
             float dy = y - state.startY;
+            float absDx = Math.abs(dx);
+            float absDy = Math.abs(dy);
+            String downAction = actionStringForKey(state.code);
+            if ("movecursor".equals(downAction) || "moveselect".equals(downAction)) {
+                float moveThreshold = Math.max(1f, configFloat(
+                        absDy >= absDx ? "move_threshold_ud" : "move_threshold_lr",
+                        absDy >= absDx ? 25f : 15f)) * view.getResources().getDisplayMetrics().density;
+                if (absDx >= moveThreshold || absDy >= moveThreshold) {
+                    state.consumed = true;
+                    boolean select = "moveselect".equals(downAction);
+                    state.direction = select
+                            ? TouchState.DIRECTION_MOVE_SELECT : TouchState.DIRECTION_MOVE_CURSOR;
+                    state.overlay = createMoveOverlay(view, select);
+                    state.moveLastX = state.startX;
+                    state.moveLastY = state.startY;
+                    stepMoveOverlay(state, x, y, view.getResources().getDisplayMetrics().density);
+                    Bridge.setCurrentKeycode(state.code);
+                    replaceWithCancel(param, event);
+                    return;
+                }
+            }
             float threshold = Math.max(1f, configFloat("swipe_down_threshold", 30f))
                     * view.getResources().getDisplayMetrics().density;
             if (dy > 0 && dy >= threshold) {
@@ -625,6 +657,7 @@ public final class RuntimeBootstrap {
                 int direction = state.direction;
                 int code = state.code;
                 String symbol = state.symbol;
+                removeMoveOverlay(state);
                 state.reset();
                 if (direction == TouchState.DIRECTION_DOWN) {
                     Bridge.setCurrentKeycode(code);
@@ -641,6 +674,7 @@ public final class RuntimeBootstrap {
             boolean wasHeld = state.held;
             boolean wasMultiTouch = state.multiTouch;
             MotionEvent heldDown = state.heldDown;
+            removeMoveOverlay(state);
             state.heldDown = null;
             state.reset();
             if (wasHeld && heldDown != null) {
@@ -661,18 +695,21 @@ public final class RuntimeBootstrap {
             boolean consumed = state.consumed;
             boolean wasHeld = state.held;
             boolean maySwitchBoard = state.code == 0;
+            removeMoveOverlay(state);
             state.reset();
             if (maySwitchBoard) Bridge.invalidateKbdType();
             if (consumed || wasHeld) param.setResult(Boolean.TRUE);
             return;
         }
-        if ((state.consumed || state.held) && action == MotionEvent.ACTION_POINTER_UP) {
-            param.setResult(Boolean.TRUE);
+        if (state.consumed || state.held) {
+            if (action == MotionEvent.ACTION_POINTER_UP) param.setResult(Boolean.TRUE);
         }
     }
 
     private static boolean shouldHoldForSelection(TouchState state) {
         if (state.code == 0 || KeyMap.isNumberBoard(state.kbdType)) return false;
+        if ("movecursor".equals(actionStringForKey(state.code))
+                || "moveselect".equals(actionStringForKey(state.code))) return false;
         if (mInvokeOriginalMethod == null || mOnTouchEvent == null) return false;
         if (!hasSwipeDownAction(state.code)) return false;
         try {
@@ -683,6 +720,87 @@ public final class RuntimeBootstrap {
         }
     }
 
+    private static int hostKeyAt(int x, int y) {
+        try {
+            Object jni = Bridge.keyboardJni();
+            if (jni == null) return 0;
+            Method m = jni.getClass().getMethod("hostPinyinKeyAt", int.class, int.class);
+            Object value = m.invoke(jni, x, y);
+            if (value instanceof Integer) {
+                int code = ((Integer) value).intValue();
+                if (code >= 'A' && code <= 'Z') return code;
+                if (code >= 'a' && code <= 'z') return code - 'a' + 'A';
+            }
+        } catch (Throwable ignored) {
+        }
+        return 0;
+    }
+
+    private static String actionStringForKey(int code) {
+        String custom = swipeConfig("swipe_custom_command_" + code);
+        if (configured(custom)) return custom;
+        String action = swipeConfig(String.valueOf(code));
+        return action == null || "none".equals(action) ? "" : action;
+    }
+
+    private static Object createMoveOverlay(View view, boolean select) {
+        try {
+            // Use FunctionManager's own path so ImeService.P and parent lookup
+            // stay consistent, then grab the overlay we just attached.
+            Class<?> fm = functionManagerClass;
+            Object inputView = Class.forName("com.bytedance.android.doubaoime.ImeService", true, targetLoader)
+                    .getField("P").get(null);
+            android.view.ViewGroup parent = null;
+            if (inputView instanceof View && ((View) inputView).getParent() instanceof android.view.ViewGroup) {
+                parent = (android.view.ViewGroup) ((View) inputView).getParent();
+            } else if (view.getParent() instanceof android.view.ViewGroup) {
+                parent = (android.view.ViewGroup) view.getParent();
+            }
+            if (parent == null) return null;
+            Class<?> overlayCls = Class.forName("swipe.MoveSelectOverlay", true, swipeLoader);
+            Object overlay = overlayCls.getConstructor(android.content.Context.class)
+                    .newInstance(view.getContext());
+            if (select) overlayCls.getField("selectMode").setBoolean(overlay, true);
+            parent.addView((View) overlay, new android.view.ViewGroup.LayoutParams(-1, view.getHeight()));
+            return overlay;
+        } catch (Throwable error) {
+            Bridge.logError("createMoveOverlay", unwrap(error));
+            return null;
+        }
+    }
+
+    private static void stepMoveOverlay(TouchState state, float x, float y, float density) {
+        if (state.overlay == null) return;
+        try {
+            float thresholdUd = Math.max(1f, configFloat("move_threshold_ud", 25f)) * density;
+            float thresholdLr = Math.max(1f, configFloat("move_threshold_lr", 15f)) * density;
+            float dx = x - state.moveLastX;
+            float dy = y - state.moveLastY;
+            boolean horizontal = Math.abs(dx) >= Math.abs(dy);
+            if (horizontal && Math.abs(dx) < thresholdLr) return;
+            if (!horizontal && Math.abs(dy) < thresholdUd) return;
+            int dir = horizontal ? (dx > 0 ? 3 : 2) : (dy > 0 ? 1 : 0);
+            state.overlay.getClass().getMethod("MoveSelectStep", int.class).invoke(state.overlay, dir);
+            state.moveLastX = x;
+            state.moveLastY = y;
+        } catch (Throwable error) {
+            Bridge.logError("stepMoveOverlay", unwrap(error));
+        }
+    }
+
+    private static void removeMoveOverlay(TouchState state) {
+        if (state.overlay == null) return;
+        try {
+            state.overlay.getClass().getMethod("endSelectMode").invoke(state.overlay);
+            View v = (View) state.overlay;
+            if (v.getParent() instanceof android.view.ViewGroup) {
+                ((android.view.ViewGroup) v.getParent()).removeView(v);
+            }
+        } catch (Throwable ignored) {
+        }
+        state.overlay = null;
+    }
+
     private static boolean hasSwipeDownAction(int code) {
         String custom = swipeConfig("swipe_custom_command_" + code);
         if (configured(custom)) return true;
@@ -690,14 +808,9 @@ public final class RuntimeBootstrap {
     }
 
     private static String swipeConfig(String key) {
-        try {
-            if (mGetConfigValue != null) {
-                Object value = mGetConfigValue.invoke(null, key);
-                if (value instanceof String) return (String) value;
-            }
-        } catch (Throwable error) {
-            Bridge.logError("getConfigValue " + key, unwrap(error));
-        }
+        // Bridge.putConfig is populated synchronously whenever SwipeManager
+        // saves or reloads a preference; avoid per-MOVE reflection into the
+        // child classloader's SwipeManager here.
         return config(key);
     }
 
@@ -772,8 +885,13 @@ public final class RuntimeBootstrap {
         static final int DIRECTION_NONE = 0;
         static final int DIRECTION_DOWN = 1;
         static final int DIRECTION_UP_SYMBOL = 2;
+        static final int DIRECTION_MOVE_CURSOR = 4;
+        static final int DIRECTION_MOVE_SELECT = 5;
         float startX;
         float startY;
+        float moveLastX;
+        float moveLastY;
+        Object overlay;
         int code;
         int kbdType;
         int direction;
@@ -786,6 +904,8 @@ public final class RuntimeBootstrap {
         void reset() {
             startX = 0f;
             startY = 0f;
+            moveLastX = 0f;
+            moveLastY = 0f;
             code = 0;
             kbdType = -1;
             direction = DIRECTION_NONE;
@@ -921,6 +1041,204 @@ public final class RuntimeBootstrap {
         return null;
     }
 
+    /**
+     * Clipboard click-to-top: hook the official item click listener
+     * ({@code ClipboardHistory.e0.onClick}) directly in the module bootstrap so
+     * it works independently of the donor's filtered LSHook graph.
+     */
+    private static void installClipboardMoveToTopHook() throws Exception {
+        final Class<?> listenerClass = Class.forName(
+                "com.bytedance.android.input.keyboard.ClipboardHistory.e0", true, targetLoader);
+        Method onClick = listenerClass.getDeclaredMethod("onClick", View.class);
+        XposedBridge.hookMethod(onClick, new XC_MethodHook() {
+            @Override
+            protected void afterHookedMethod(MethodHookParam param) {
+                try {
+                    if (!"true".equals(Bridge.getConfig("clipboard_move_to_top"))) return;
+                    Object holderField = getFieldIfPresent(param.thisObject, "b");
+                    if (holderField == null) return;
+                    Field adapterField = findField(param.thisObject.getClass(), "a");
+                    if (adapterField == null) return;
+                    Object adapter = adapterField.get(param.thisObject);
+                    Class<?> adapterCls = Class.forName(
+                            "com.bytedance.android.input.keyboard.ClipboardHistory.ClipboardHistoryItemAdapter",
+                            true, targetLoader);
+                    Class<?> holderCls = Class.forName(
+                            "com.bytedance.android.input.keyboard.ClipboardHistory.ClipboardHistoryItemAdapter$ItemHolder",
+                            true, targetLoader);
+                    Object holder = holderField;
+                    if (!adapterCls.isInstance(adapter) || !holderCls.isInstance(holder)) return;
+                    themeManagerClass.getMethod("moveClipboardToTop", holderCls, adapterCls)
+                            .invoke(null, holder, adapter);
+                } catch (Throwable error) {
+                    Bridge.logError("clipboard move-to-top", unwrap(error));
+                }
+            }
+        });
+        Bridge.log("clipboard move-to-top hook installed");
+    }
+
+    /** Auto-close the common-phrase panel on a plain row tap (official 1.5.11). */
+    private static void installCommonPhraseRowCloseHook() throws Exception {
+        final Class<?> adapterClass = Class.forName(
+                "com.bytedance.android.input.keyboard.commonphrase.CommonPhraseItemAdapter",
+                true, targetLoader);
+        final Class<?> holderClass = Class.forName(
+                "com.bytedance.android.input.keyboard.commonphrase.CommonPhraseItemAdapter$ItemHolder",
+                true, targetLoader);
+        final Class<?> rootClass = Class.forName(
+                "com.bytedance.android.input.keyboard.areacontrol.InputViewRoot", true, targetLoader);
+        final Method closeMethod = themeManagerClass.getMethod(
+                "closeCommonPhrasePanelByRoot", rootClass);
+
+        Class<?> clickClass = Class.forName(
+                "com.bytedance.android.input.fragment.settings.m0", true, targetLoader);
+        Method onClick = clickClass.getDeclaredMethod("onClick", View.class);
+        XposedBridge.hookMethod(onClick, new XC_MethodHook() {
+            @Override
+            protected void afterHookedMethod(MethodHookParam param) {
+                try {
+                    if (!"true".equals(Bridge.getConfig("common_phrase_auto_close"))) return;
+                    Field caseField = findField(param.thisObject.getClass(), "a");
+                    if (caseField == null || caseField.getInt(param.thisObject) != 1) return;
+                    Object adapter = findField(param.thisObject.getClass(), "b").get(param.thisObject);
+                    Object holder = findField(param.thisObject.getClass(), "c").get(param.thisObject);
+                    if (!adapterClass.isInstance(adapter) || !holderClass.isInstance(holder)) return;
+                    if (!isPlainPhraseCommitClick(adapter, holder)) return;
+                    View clickedView = param.args != null && param.args.length > 0
+                            && param.args[0] instanceof View ? (View) param.args[0] : null;
+                    if (clickedView == null) return;
+                    final View fallback = clickedView;
+                    fallback.post(() -> {
+                        try {
+                            View targetRoot = findInputViewRoot(fallback, rootClass);
+                            if (targetRoot == null) targetRoot = findActiveInputViewRoot(rootClass);
+                            if (targetRoot != null) closeMethod.invoke(null, targetRoot);
+                        } catch (Throwable error) {
+                            Bridge.logError("common phrase close fallback", unwrap(error));
+                        }
+                    });
+                } catch (Throwable error) {
+                    Bridge.logError("common phrase row close hook", unwrap(error));
+                }
+            }
+        });
+        Bridge.log("common phrase row auto-close hook installed");
+    }
+
+    private static boolean isPlainPhraseCommitClick(Object adapter, Object holder) {
+        try {
+            Object phraseView = findField(holder.getClass(), "s").get(holder);
+            Object cpView = adapter.getClass().getField("b").get(adapter);
+            if (phraseView == null || cpView == null) return false;
+            Object selection = cpView.getClass().getMethod("getSelection$app_arm64Release").invoke(cpView);
+            boolean selMode = findField(selection.getClass(), "d").getBoolean(selection);
+            if (selMode) return false;
+            Object rowBlocked = cpView.getClass().getMethod("getRowClicksBlocked$app_arm64Release").invoke(cpView);
+            if (Boolean.TRUE.equals(rowBlocked)) return false;
+            boolean expanded = findField(holder.getClass(), "n").getBoolean(holder);
+            if (expanded) return false;
+            Object inner = findField(holder.getClass(), "k").get(holder);
+            Object outer = findField(holder.getClass(), "l").get(holder);
+            float innerX = inner instanceof View ? ((View) inner).getTranslationX() : 0f;
+            float outerX = outer instanceof View ? ((View) outer).getTranslationX() : 0f;
+            float openOffset = findField(holder.getClass(), "o").getFloat(holder);
+            return Math.abs(innerX) <= 0.5f && Math.abs(outerX - openOffset) <= 0.5f;
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
+    private static void installCommonPhraseAutoCloseHook() throws Exception {
+        final Class<?> rootClass = Class.forName(
+                "com.bytedance.android.input.keyboard.areacontrol.InputViewRoot", true, targetLoader);
+        final Method closeMethod = themeManagerClass.getMethod(
+                "closeCommonPhrasePanelByRoot", rootClass);
+        Class<?> jniClass = Class.forName("com.bytedance.android.doubaoime.KeyboardJni", true, targetLoader);
+        Method doCommit5 = jniClass.getMethod("DoCommit",
+                String.class, int.class, String.class, String.class, String.class);
+        XposedBridge.hookMethod(doCommit5, new XC_MethodHook() {
+            @Override
+            protected void afterHookedMethod(MethodHookParam param) {
+                try {
+                    if (!"true".equals(Bridge.getConfig("common_phrase_auto_close"))) return;
+                    if (param.args == null || param.args.length < 3
+                            || !"common_phrase".equals(param.args[2])) return;
+                    View root = findActiveInputViewRoot(rootClass);
+                    if (root == null) return;
+                    root.post(() -> {
+                        try {
+                            closeMethod.invoke(null, root);
+                        } catch (Throwable error) {
+                            Bridge.logError("common phrase close post", unwrap(error));
+                        }
+                    });
+                } catch (Throwable error) {
+                    Bridge.logError("common phrase auto-close", unwrap(error));
+                }
+            }
+        });
+        Bridge.log("common phrase auto-close hook installed (DoCommit[common_phrase])");
+    }
+
+    private static View findActiveInputViewRoot(Class<?> rootClass) {
+        try {
+            Class<?> imeServiceCls = Class.forName("com.bytedance.android.doubaoime.ImeService", true, targetLoader);
+            Object inputView = imeServiceCls.getField("P").get(null);
+            if (inputView instanceof View) {
+                View found = findDescendantView((View) inputView, rootClass);
+                if (found != null) return found;
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            Object service = Bridge.imeService();
+            if (service instanceof android.inputmethodservice.InputMethodService) {
+                android.view.View win = ((android.inputmethodservice.InputMethodService) service)
+                        .getWindow().getWindow().getDecorView();
+                return findDescendantView(win, rootClass);
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private static View findDescendantView(View view, Class<?> cls) {
+        if (view == null) return null;
+        if (cls.isInstance(view) && view.isShown()) return view;
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View found = findDescendantView(group.getChildAt(i), cls);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private static Object getFieldIfPresent(Object target, String name) {
+        if (target == null) return null;
+        Field f = findField(target.getClass(), name);
+        if (f == null) return null;
+        try {
+            return f.get(target);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static Field findField(Class<?> type, String name) {
+        for (Class<?> c = type; c != null; c = c.getSuperclass()) {
+            try {
+                Field f = c.getDeclaredField(name);
+                f.setAccessible(true);
+                return f;
+            } catch (NoSuchFieldException ignored) {
+            }
+        }
+        return null;
+    }
+
     // ---------------------------------------------------------------------
     // Landscape 9-key numeric keyboard: full-width number area, no split
     // symbol panel, and no native SymbolLayout split. Integrated from the
@@ -939,6 +1257,43 @@ public final class RuntimeBootstrap {
         } catch (Throwable error) {
             Bridge.logError("seed landscape defaults", error);
         }
+    }
+
+    private static final ThreadLocal<Boolean> closingRecentSymbol = new ThreadLocal<>();
+    private static volatile long lastRecentSymbolNativeCloseAt;
+
+    private static void installNumberSymbolBarGuard() throws Exception {
+        final Class<?> jniClass = Class.forName("com.bytedance.android.doubaoime.KeyboardJni", true, targetLoader);
+        Method notify = jniClass.getDeclaredMethod("notifyCandidateBarSymbolRecent",
+                boolean.class, String[].class, String[].class, boolean.class);
+        XposedBridge.hookMethod(notify, new XC_MethodHook() {
+            @Override
+            protected void beforeHookedMethod(MethodHookParam param) {
+                try {
+                    if ("true".equals(Bridge.getConfig("number_symbol_bar_enabled"))) return;
+                    param.args[0] = Boolean.FALSE;
+                    param.args[3] = Boolean.TRUE;
+                    long now = System.currentTimeMillis();
+                    if (now - lastRecentSymbolNativeCloseAt > 800L
+                            && !Boolean.TRUE.equals(closingRecentSymbol.get())) {
+                        lastRecentSymbolNativeCloseAt = now;
+                        closingRecentSymbol.set(Boolean.TRUE);
+                        try {
+                            Method getJni = jniClass.getMethod("getKeyboardJni");
+                            Object jni = getJni.invoke(null);
+                            if (jni != null) {
+                                jniClass.getMethod("onCandidateBarRecentSymbolClose").invoke(jni);
+                            }
+                        } finally {
+                            closingRecentSymbol.remove();
+                        }
+                    }
+                } catch (Throwable error) {
+                    Bridge.logError("number symbol bar guard", error);
+                }
+            }
+        });
+        Bridge.log("number symbol bar default-close guard installed");
     }
 
     private static void installLandscapeNumericJavaHook() throws Exception {

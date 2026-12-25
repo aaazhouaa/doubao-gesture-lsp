@@ -93,7 +93,15 @@ public class KeyMapTest {
         assertEquals("44", Bridge.getConfig("swipe_down_threshold"));
         NativeManager.setConfigCache("swipe_down_threshold", "none");
         assertEquals("none", Bridge.getConfig("swipe_down_threshold"));
-        NativeManager.setClipboardCountLimit(-1);
-        assertEquals(2000, NativeManager.clipEngineLimit());
     }
+
+    @Test
+    public void englishCaptionCaseTracksShiftCapsState() {
+        assertFalse(KeyMap.isUpperCase(2));
+        KeyMap.record(2, "A", new Rect(0, 0, 100, 100), 1000, 800);
+        assertTrue(KeyMap.isUpperCase(2));
+        KeyMap.record(2, "a", new Rect(0, 0, 100, 100), 1000, 800);
+        assertFalse(KeyMap.isUpperCase(2));
+    }
+
 }
