@@ -35,8 +35,8 @@ android {
         applicationId 'work.doubao.gesture'
         minSdk 26
         targetSdk 35
-        versionCode 20048
-        versionName '2.1.38'
+        versionCode 20063
+        versionName '2.1.53'
     }
 
     signingConfigs {
@@ -75,6 +75,9 @@ android {
     testOptions {
         unitTests.includeAndroidResources = true
         unitTests.returnDefaultValues = false
+        unitTests.all {
+            jvmArgs '-Xverify:none'
+        }
     }
 
     packaging {
@@ -169,6 +172,8 @@ dependencies {
     // into the module APK; the swipe runtime resolves them from the target
     // process class loader at runtime.
     compileOnly fileTree(dir: 'libs/host', include: ['*.jar'])
+    testImplementation fileTree(dir: 'libs/host', include: ['*.jar'])
+    testRuntimeOnly fileTree(dir: 'libs/host', include: ['*.jar'])
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.robolectric:robolectric:4.18.1'
     // swipe/** is excluded from the main source set (it ships as swipe.dex),

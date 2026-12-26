@@ -3241,6 +3241,35 @@ public class SwipeSettingsUI {
         createSwitchRow(linearLayoutCreateCollapsibleSection, context, "常用语自动关闭", "common_phrase_auto_close");
         createSwitchRow(linearLayoutCreateCollapsibleSection, context, "横屏9键数字全宽（重启输入法生效）", "landscape_numeric_fullwidth");
         createSwitchRow(linearLayoutCreateCollapsibleSection, context, "数字键盘顶部符号栏（默认关闭）", "number_symbol_bar_enabled");
+        MaterialCardView textEditCard = new MaterialCardView(context);
+        textEditCard.setRadius(12.0f);
+        textEditCard.setCardElevation(2.0f);
+        textEditCard.setClickable(true);
+        LinearLayout.LayoutParams textEditLp = new LinearLayout.LayoutParams(-1, -2);
+        textEditLp.setMargins(16, 3, 16, 3);
+        textEditCard.setLayoutParams(textEditLp);
+        LinearLayout textEditRow = new LinearLayout(context);
+        textEditRow.setOrientation(0);
+        textEditRow.setGravity(16);
+        textEditRow.setPadding(24, 16, 24, 16);
+        TextView textEditLabel = new TextView(context);
+        textEditLabel.setText("原生工具栏显示「文字编辑」图标");
+        textEditLabel.setTextSize(16.0f);
+        textEditLabel.setGravity(19);
+        LinearLayout.LayoutParams labelLp = new LinearLayout.LayoutParams(0, -2, 1.0f);
+        textEditLabel.setLayoutParams(labelLp);
+        SwitchMaterial textEditSwitch = new SwitchMaterial(context);
+        textEditSwitch.setChecked(TextEditPanel.isEnabled());
+        textEditSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                SwipeManager.saveSwipeConfig(TextEditPanel.CFG_TOOLBAR_ICON, isChecked ? "true" : "false");
+            }
+        });
+        textEditRow.addView(textEditLabel);
+        textEditRow.addView(textEditSwitch);
+        textEditCard.addView(textEditRow);
+        linearLayoutCreateCollapsibleSection.addView(textEditCard);
     }
 
     private static void createFontEditorRow(LinearLayout linearLayout, Context context, String str) {
@@ -3487,8 +3516,8 @@ public class SwipeSettingsUI {
         layoutParams2.weight = 1.0f;
         textView.setLayoutParams(layoutParams2);
         Spinner spinner = new Spinner(context);
-        String[] strArr = new String[21];
-        for (int i = 0; i < 21; i++) {
+        String[] strArr = new String[FunctionManager.ACTION_COUNT];
+        for (int i = 0; i < FunctionManager.ACTION_COUNT; i++) {
             strArr[i] = FunctionManager.getDisplayName(i);
         }
         ArrayAdapter arrayAdapter = new ArrayAdapter(context, R.layout.simple_spinner_item, strArr);
@@ -4394,8 +4423,8 @@ public class SwipeSettingsUI {
         linearLayout.setOrientation(1);
         linearLayout.setPadding(24, 16, 24, 16);
         Spinner spinner = new Spinner(context);
-        String[] strArr = new String[22];
-        for (int i2 = 0; i2 < 22; i2++) {
+        String[] strArr = new String[FunctionManager.ACTION_COUNT];
+        for (int i2 = 0; i2 < FunctionManager.ACTION_COUNT; i2++) {
             strArr[i2] = FunctionManager.getDisplayName(i2);
         }
         ArrayAdapter arrayAdapter = new ArrayAdapter(context, R.layout.simple_spinner_item, strArr);
@@ -4636,8 +4665,8 @@ public class SwipeSettingsUI {
         linearLayout.setOrientation(1);
         linearLayout.setPadding(24, 16, 24, 16);
         Spinner spinner = new Spinner(context);
-        String[] strArr = new String[21];
-        for (int i2 = 0; i2 < 21; i2++) {
+        String[] strArr = new String[FunctionManager.ACTION_COUNT];
+        for (int i2 = 0; i2 < FunctionManager.ACTION_COUNT; i2++) {
             strArr[i2] = FunctionManager.getDisplayName(i2);
         }
         ArrayAdapter arrayAdapter = new ArrayAdapter(context, R.layout.simple_spinner_item, strArr);
